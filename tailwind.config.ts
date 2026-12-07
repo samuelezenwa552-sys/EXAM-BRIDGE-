@@ -66,6 +66,7 @@ const config: Config = {
       },
       backgroundImage: {
         "hero-soft": "linear-gradient(135deg, #BBF7D0 0%, #FEF9C3 100%)",
+        "hero-emerald": "linear-gradient(115deg, #0B4232 0%, #14624A 55%, #1B634E 100%)",
       },
     },
   },
