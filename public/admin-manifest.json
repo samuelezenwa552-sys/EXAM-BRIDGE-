@@ -6,8 +6,8 @@
   "scope": "/admin/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0B4232",
-  "theme_color": "#0B4232",
+  "background_color": "#BBF7D0",
+  "theme_color": "#166534",
   "icons": [
     {
       "src": "/icons/admin-192.png",

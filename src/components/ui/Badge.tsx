@@ -15,10 +15,10 @@ export default function Badge({
 }: BadgeProps) {
   const variants = {
     default: "bg-primary-light text-primary",
-    success: "bg-[#DFF7EA] text-[#0E744E]",
-    error: "bg-coral-light text-coral-dark",
+    success: "bg-green-50 text-success",
+    error: "bg-red-50 text-error",
     warning: "bg-accent-light text-accent-dark",
-    info: "bg-calm-light text-calm-dark",
+    info: "bg-primary-light text-primary",
     primary: "bg-primary text-white",
   };
   const sizes = {
@@ -29,7 +29,7 @@ export default function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full font-bold",
+        "inline-flex items-center gap-1 rounded-full font-medium",
         variants[variant],
         sizes[size],
         className

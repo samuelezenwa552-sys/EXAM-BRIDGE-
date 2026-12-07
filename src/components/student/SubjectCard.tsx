@@ -1,6 +1,9 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { cn } from "@/lib/utils";
+import { getCoverSignedUrl } from "@/lib/actions/student/materials";
 
 interface SubjectCardProps {
   subject: {
@@ -12,10 +15,9 @@ interface SubjectCardProps {
     color?: string;
     bgColor?: string;
     topicCount?: number;
-    /** resolved signed URL (or plain/data URL) of the uploaded thumbnail */
-    thumbnailUrl?: string | null;
+    coverUrl?: string | null;
   };
-  /** Rotation index for green/gold/blue background tint */
+  /** Rotation index for green/gold/blue */
   index?: number;
 }
 
@@ -38,86 +40,75 @@ const badges = [
 export default function SubjectCard({ subject, index = 0 }: SubjectCardProps) {
   const i = ((index % 3) + 3) % 3;
   const count = subject.topicCount;
-  const showThumb = Boolean(subject.thumbnailUrl);
+  const [coverSrc, setCoverSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!subject.coverUrl) {
+      setCoverSrc(null);
+      return;
+    }
+    void getCoverSignedUrl(subject.coverUrl).then((r) => {
+      if (!cancelled && "url" in r) setCoverSrc(r.url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [subject.coverUrl]);
 
   return (
     <Link
       href={`/subjects/${subject.slug}`}
       className={cn(
-        "card-gloss group relative flex flex-col rounded-[20px] border border-white/60 overflow-hidden",
-        "shadow-[0_8px_24px_-6px_rgba(11,66,50,0.12)]",
-        "transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-8px_rgba(11,66,50,0.18)]",
-        "active:translate-y-0 active:scale-[0.99]"
+        "card-gloss group relative flex flex-col min-h-[160px] p-5 rounded-[20px] border border-white/60",
+        "bg-gradient-to-br shadow-[0_8px_24px_-6px_rgba(22,101,52,0.12)]",
+        "transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-8px_rgba(22,101,52,0.18)]",
+        "active:translate-y-0 active:scale-[0.99]",
+        gradients[i]
       )}
     >
-      {/* Thumbnail banner at the top when the admin set one */}
-      {showThumb ? (
-        <div className="relative w-full aspect-[16/9] bg-primary-light">
-          <Image
-            src={subject.thumbnailUrl as string}
-            alt={subject.name}
-            fill
-            className="object-cover"
-            unoptimized
+      <div className="relative z-10 flex items-start justify-between gap-2">
+        {coverSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={coverSrc}
+            alt=""
+            className="w-12 h-12 rounded-full object-cover shadow-soft border border-white/70"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
-          <span className="absolute bottom-2.5 left-3 text-white text-xs font-bold px-2 py-0.5 rounded-full bg-black/35 backdrop-blur">
-            {subject.letter}
-          </span>
-          {typeof count === "number" && (
-            <span className="absolute bottom-2.5 right-3 text-white text-xs font-bold px-2 py-0.5 rounded-full bg-black/35 backdrop-blur">
-              {count} Topic{count === 1 ? "" : "s"}
-            </span>
-          )}
-        </div>
-      ) : (
-        <div
-          className={cn(
-            "relative z-10 flex flex-col p-5",
-            "bg-gradient-to-br",
-            gradients[i]
-          )}
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div
-              className={cn(
-                "w-12 h-12 rounded-full flex items-center justify-center text-lg font-heading font-extrabold shadow-soft",
-                emblems[i]
-              )}
-            >
-              {subject.letter}
-            </div>
-            {typeof count === "number" && (
-              <span
-                className={cn(
-                  "text-[11px] font-semibold px-2.5 py-1 rounded-full border",
-                  badges[i]
-                )}
-              >
-                {count} Topic{count === 1 ? "" : "s"}
-              </span>
+        ) : (
+          <div
+            className={cn(
+              "w-12 h-12 rounded-full flex items-center justify-center text-lg font-heading font-extrabold shadow-soft",
+              emblems[i]
             )}
+          >
+            {subject.letter}
           </div>
-        </div>
-      )}
-
-      {/* Name + description sit below the banner */}
-      <div className={cn("p-5 pt-3.5 flex-1 flex flex-col", !showThumb && "-mt-10 relative z-10")}>
-        <h3 className="font-heading font-extrabold text-lg sm:text-xl text-text-primary leading-snug">
-          {subject.name}
-        </h3>
-        {subject.description ? (
-          <p className="mt-1.5 text-sm text-text-secondary line-clamp-2">
-            {subject.description}
-          </p>
-        ) : null}
-        <span
-          className="mt-auto pt-3 self-end text-text-muted group-hover:text-primary transition-colors"
-          aria-hidden
-        >
-          →
-        </span>
+        )}
+        {typeof count === "number" && (
+          <span
+            className={cn(
+              "text-[11px] font-semibold px-2.5 py-1 rounded-full border",
+              badges[i]
+            )}
+          >
+            {count} Topic{count === 1 ? "" : "s"}
+          </span>
+        )}
       </div>
+
+      <h3 className="relative z-10 mt-4 font-heading font-extrabold text-lg sm:text-xl text-text-primary leading-snug">
+        {subject.name}
+      </h3>
+      {subject.description ? (
+        <p className="relative z-10 mt-1.5 text-sm text-text-secondary line-clamp-2">
+          {subject.description}
+        </p>
+      ) : null}
+
+      <span className="relative z-10 mt-auto pt-3 text-xs font-semibold text-primary group-hover:underline">
+        Open subject →
+      </span>
     </Link>
   );
 }

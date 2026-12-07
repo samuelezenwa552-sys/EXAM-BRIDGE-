@@ -88,7 +88,9 @@ export async function getMaterialSignedUrl(
     let bucket =
       material.type === "pdf"
         ? "pdfs"
-        : material.type === "summary_image" || material.type === "image"
+        : material.type === "summary_image" ||
+            material.type === "image" ||
+            material.type === "document"
           ? "materials"
           : "videos";
     if (path.startsWith("videos/")) {

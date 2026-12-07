@@ -57,9 +57,9 @@ export default function MaterialsManager({
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<AdminMaterialRow | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [type, setType] = useState<"video" | "pdf" | "image" | "summary_image">(
-    "video"
-  );
+  const [type, setType] = useState<
+    "video" | "pdf" | "image" | "summary_image" | "document"
+  >("video");
   const [title, setTitle] = useState("");
   const [source, setSource] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -175,7 +175,7 @@ export default function MaterialsManager({
       return;
     }
 
-    if (file && (type === "video" || type === "pdf" || type === "image" || type === "summary_image")) {
+    if (file && (type === "video" || type === "pdf" || type === "image" || type === "summary_image" || type === "document")) {
       const maxMb = type === "summary_image" || type === "image" ? 5 : MAX_MB;
       if (file.size > maxMb * 1024 * 1024) {
         showToast(`File must be ≤ ${maxMb} MB`, "error");
@@ -189,7 +189,9 @@ export default function MaterialsManager({
             ? "application/pdf"
             : type === "video"
               ? "video/mp4"
-              : "image/jpeg";
+              : type === "document"
+                ? "application/octet-stream"
+                : "image/jpeg";
         const urlRes = await requestUploadUrl({
           topicId,
           fileName:
@@ -208,8 +210,20 @@ export default function MaterialsManager({
           path: urlRes.path,
           sourceType: "supabase",
           mimeType: file.type || defaultMime,
+          fileName: file.name,
           size: file.size,
-          materialType: type === "summary_image" ? "summary_image" : undefined,
+          materialType:
+            type === "summary_image"
+              ? "summary_image"
+              : type === "document"
+                ? "document"
+                : type === "pdf"
+                  ? "pdf"
+                  : type === "image"
+                    ? "image"
+                    : type === "video"
+                      ? "video"
+                      : undefined,
         });
         if (!fin.success) {
           showToast(fin.error || "Finalize failed", "error");
@@ -358,7 +372,7 @@ export default function MaterialsManager({
               value={type}
               onChange={(e) =>
                 setType(
-                  e.target.value as "video" | "pdf" | "image" | "summary_image"
+                  e.target.value as "video" | "pdf" | "image" | "summary_image" | "document"
                 )
               }
               className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm bg-surface"
@@ -368,6 +382,7 @@ export default function MaterialsManager({
               <option value="pdf">PDF</option>
               <option value="image">Image</option>
               <option value="summary_image">Topic Summary Image</option>
+              <option value="document">Document (PPT/Word/Excel/etc.)</option>
             </select>
           </label>
           <Input
@@ -380,7 +395,8 @@ export default function MaterialsManager({
             (type === "video" ||
               type === "pdf" ||
               type === "image" ||
-              type === "summary_image") && (
+              type === "summary_image" ||
+              type === "document") && (
               <div>
                 <label className="block text-sm font-medium text-text-primary mb-1">
                   File
@@ -392,7 +408,9 @@ export default function MaterialsManager({
                       ? "video/*"
                       : type === "pdf"
                         ? "application/pdf"
-                        : "image/jpeg,image/png,image/webp"
+                        : type === "document"
+                          ? ".ppt,.pptx,.doc,.docx,.xls,.xlsx,.csv,.txt,.rtf,.odt,.ods,.odp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain"
+                          : "image/jpeg,image/png,image/webp"
                   }
                   onChange={(e) => setFile(e.target.files?.[0] || null)}
                   disabled={busy}

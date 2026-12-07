@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 export type StudentMaterial = {
   id: string;
   topic_id: string;
-  type: "video" | "pdf" | "image" | "summary_image";
+  type: "video" | "pdf" | "image" | "summary_image" | "document";
   title: string;
   source: string | null;
   source_type?: string | null;

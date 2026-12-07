@@ -11,8 +11,59 @@ function sanitizeFilename(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
 }
 
+const DOCUMENT_MIMES = new Set([
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/csv",
+  "text/plain",
+  "application/rtf",
+  "text/rtf",
+  "application/vnd.oasis.opendocument.text",
+  "application/vnd.oasis.opendocument.spreadsheet",
+  "application/vnd.oasis.opendocument.presentation",
+]);
+
+const DOCUMENT_EXT = new Set([
+  ".pdf",
+  ".doc",
+  ".docx",
+  ".ppt",
+  ".pptx",
+  ".xls",
+  ".xlsx",
+  ".csv",
+  ".txt",
+  ".rtf",
+  ".odt",
+  ".ods",
+  ".odp",
+]);
+
+function extOf(name: string): string {
+  const i = name.lastIndexOf(".");
+  return i >= 0 ? name.slice(i).toLowerCase() : "";
+}
+
+function isDocumentMime(contentType: string, fileName?: string): boolean {
+  if (DOCUMENT_MIMES.has(contentType)) return true;
+  // Browsers sometimes send generic types for Office files
+  if (
+    contentType === "application/octet-stream" ||
+    contentType === "application/zip"
+  ) {
+    return DOCUMENT_EXT.has(extOf(fileName || ""));
+  }
+  return false;
+}
+
 function bucketForMime(
-  contentType: string
+  contentType: string,
+  fileName?: string
 ): "videos" | "pdfs" | "materials" | null {
   if (contentType.startsWith("video/")) return "videos";
   if (contentType === "application/pdf") return "pdfs";
@@ -23,15 +74,33 @@ function bucketForMime(
   ) {
     return "materials";
   }
+  if (isDocumentMime(contentType, fileName)) {
+    // PDFs prefer pdfs bucket; other docs → materials
+    if (contentType === "application/pdf" || extOf(fileName || "") === ".pdf") {
+      return "pdfs";
+    }
+    return "materials";
+  }
   return null;
 }
 
 function typeFromMime(
-  contentType: string
-): "video" | "pdf" | "image" | null {
+  contentType: string,
+  fileName?: string
+): "video" | "pdf" | "image" | "document" | null {
   if (contentType.startsWith("video/")) return "video";
-  if (contentType === "application/pdf") return "pdf";
-  if (contentType.startsWith("image/")) return "image";
+  if (contentType === "application/pdf" || extOf(fileName || "") === ".pdf") {
+    return "pdf";
+  }
+  if (
+    contentType === "image/jpeg" ||
+    contentType === "image/png" ||
+    contentType === "image/webp" ||
+    contentType.startsWith("image/")
+  ) {
+    return "image";
+  }
+  if (isDocumentMime(contentType, fileName)) return "document";
   return null;
 }
 
@@ -56,9 +125,9 @@ export async function requestUploadUrl(input: {
     return { error: "File must be between 1 byte and 500 MB" };
   }
 
-  const bucket = bucketForMime(contentType);
+  const bucket = bucketForMime(contentType, fileName);
   if (!bucket) {
-    return { error: "Unsupported file type. Use video, PDF, or JPEG/PNG/WebP." };
+    return { error: "Unsupported file type. Allowed: video, PDF, images, and common Office documents." };
   }
 
   const path = `${topicId}/${Date.now()}-${sanitizeFilename(fileName)}`;
@@ -93,9 +162,10 @@ export async function finalizeMaterial(input: {
   path: string;
   sourceType?: "supabase" | "cloudflare";
   mimeType: string;
+  fileName?: string;
   size?: number;
   /** Force type e.g. summary_image */
-  materialType?: "video" | "pdf" | "image" | "summary_image";
+  materialType?: "video" | "pdf" | "image" | "summary_image" | "document";
 }): Promise<{ success: true; id: string } | { success: false; error: string }> {
   const auth = await requireAdmin();
   if (!auth.ok) return { success: false, error: auth.error };
@@ -107,7 +177,7 @@ export async function finalizeMaterial(input: {
 
   let materialType = input.materialType || null;
   if (!materialType) {
-    const type = typeFromMime(input.mimeType);
+    const type = typeFromMime(input.mimeType, input.fileName);
     if (type && type !== "image") materialType = type;
     else if (input.mimeType.startsWith("image/")) materialType = "image";
   }

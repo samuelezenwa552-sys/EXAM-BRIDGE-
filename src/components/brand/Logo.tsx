@@ -10,11 +10,7 @@ interface LogoProps {
   variant?: "icon" | "full";
 }
 
-/**
- * Official Exam Bridge mark — the raw circular logo only.
- * No background box, tile, border, shadow or container: the asset itself is a
- * circle on a transparent canvas (see scripts/gen-brand-assets.py).
- */
+/** Official Exam Bridge mark (recolored logo asset) */
 export default function Logo({
   size = 32,
   className,
@@ -31,7 +27,7 @@ export default function Logo({
         alt={wordmark ? "Exam Bridge" : ""}
         width={size}
         height={size}
-        className="rounded-full bg-transparent shadow-none"
+        className="object-contain"
         priority={size >= 40}
       />
       {wordmark && (

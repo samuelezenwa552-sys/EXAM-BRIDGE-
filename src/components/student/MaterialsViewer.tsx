@@ -5,12 +5,13 @@ import Button from "@/components/ui/Button";
 import VideoPlayerSecure from "@/components/student/VideoPlayerSecure";
 import PDFViewerSecure from "@/components/student/PDFViewerSecure";
 import ImageGallery from "@/components/student/ImageGallery";
+import DocumentMaterialCard from "@/components/student/DocumentMaterialCard";
 import { markTopicProgress } from "@/app/actions/progress";
 import { useToast } from "@/components/ui/Toast";
 
 type Material = {
   id: string;
-  type: "video" | "pdf" | "image" | "summary_image";
+  type: "video" | "pdf" | "image" | "summary_image" | "document";
   title: string;
   source: string | null;
   source_type?: string | null;
@@ -61,6 +62,11 @@ export default function MaterialsViewer({
               }}
               subjectTitle={subjectTitle}
               topicTitle={topicTitle}
+            />
+          )}
+          {m.type === "document" && (
+            <DocumentMaterialCard
+              material={{ id: m.id, title: m.title, type: m.type }}
             />
           )}
         </div>

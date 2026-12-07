@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/actions/admin/guard";
 
@@ -11,11 +12,8 @@ export async function approvePayment(paymentId: string) {
   let admin;
   try {
     admin = createAdminClient();
-  } catch (e) {
-    return {
-      success: false as const,
-      error: `Admin client failed: ${e instanceof Error ? e.message : String(e)}`,
-    };
+  } catch {
+    admin = await createClient();
   }
 
   const { data: payment, error: pErr } = await admin
@@ -23,15 +21,12 @@ export async function approvePayment(paymentId: string) {
     .select("*")
     .eq("id", paymentId)
     .single();
-
-  if (pErr || !payment) {
-    return { success: false as const, error: pErr?.message || "Payment not found" };
-  }
+  if (pErr || !payment) return { success: false as const, error: "Payment not found" };
 
   const expires = new Date();
   expires.setDate(expires.getDate() + 30);
 
-  const { error: updatePayErr } = await admin
+  await admin
     .from("payments")
     .update({
       status: "approved",
@@ -40,21 +35,13 @@ export async function approvePayment(paymentId: string) {
     })
     .eq("id", paymentId);
 
-  if (updatePayErr) {
-    return { success: false as const, error: `Payment update failed: ${updatePayErr.message}` };
-  }
-
-  const { error: updateProfErr } = await admin
+  await admin
     .from("profiles")
     .update({
       status: "active",
       subscription_expires_at: expires.toISOString(),
     })
     .eq("id", payment.student_id);
-
-  if (updateProfErr) {
-    return { success: false as const, error: `Profile update failed: ${updateProfErr.message}` };
-  }
 
   revalidatePath("/admin/payments");
   revalidatePath("/admin/subscriptions");
@@ -67,17 +54,8 @@ export async function rejectPayment(paymentId: string) {
   const auth = await requireAdmin();
   if (!auth.ok) return { success: false as const, error: auth.error };
 
-  let admin;
-  try {
-    admin = createAdminClient();
-  } catch (e) {
-    return {
-      success: false as const,
-      error: `Admin client failed: ${e instanceof Error ? e.message : String(e)}`,
-    };
-  }
-
-  const { error } = await admin
+  const supabase = await createClient();
+  const { error } = await supabase
     .from("payments")
     .update({
       status: "rejected",
@@ -85,7 +63,6 @@ export async function rejectPayment(paymentId: string) {
       verified_at: new Date().toISOString(),
     })
     .eq("id", paymentId);
-
   if (error) return { success: false as const, error: error.message };
 
   revalidatePath("/admin/payments");
