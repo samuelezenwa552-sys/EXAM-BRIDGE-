@@ -6,7 +6,7 @@ const VERSION = 1;
 
 export type CacheMeta = {
   materialId: string;
-  type: "video" | "pdf" | "image";
+  type: "video" | "pdf" | "image" | "document";
   title: string;
   size: number;
   downloadedAt: number;
