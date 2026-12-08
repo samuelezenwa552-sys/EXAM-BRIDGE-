@@ -91,10 +91,7 @@ export default function MaterialsViewer({
               topicTitle={topicTitle}
             />
           )}
-          {(m.type === "document" ||
-            // Safety: unknown office-like types still use secure viewer
-            (!["video", "pdf", "image", "summary_image"].includes(m.type) &&
-              m.type === "document")) && (
+          {m.type === "document" && (
             <DocumentViewerSecure
               material={{
                 id: m.id,
