@@ -18,7 +18,7 @@ export type SubjectRow = {
   color?: string;
   bgColor?: string;
   topicCount?: number;
-  thumbnailUrl?: string | null;
+  coverUrl?: string | null;
 };
 
 /**
@@ -112,7 +112,7 @@ export default function SubjectsTabs({
                   color: s.color,
                   bgColor: s.bgColor,
                   topicCount: s.topicCount,
-                  thumbnailUrl: s.thumbnailUrl,
+                  coverUrl: s.coverUrl,
                 }}
               />
             ))}

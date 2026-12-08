@@ -11,6 +11,8 @@ export type StudentSubject = {
   order_index: number;
   general_cbt_id: string | null;
   cover_url?: string | null;
+  /** legacy name if present in some deploys */
+  thumbnail_url?: string | null;
 };
 
 export type StudentTopic = {
