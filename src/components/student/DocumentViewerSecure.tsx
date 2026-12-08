@@ -1,22 +1,28 @@
 "use client";
 
 /**
- * In-app PPT / Word / Excel viewer — mobile-first.
+ * In-app PPT / Word / Excel viewer — sharp + full-phone.
  *
- * Goal: fill the whole phone, stay sharp, rotate works without relying on
- * the OS orientation API (which often fails inside mobile browsers / PWA).
+ * Blur fix: Office Online often paints a small canvas then upscales (soft text).
+ * We do the opposite — supersample:
+ *   iframe is laid out at ~1280×720 CSS px, then scaled DOWN to fit the phone.
+ * Scaling a high-res render down stays much sharper than scaling a low-res render up.
  *
- * Technique:
- * - Fixed full-viewport shell
- * - "Landscape mode" uses CSS rotate(90deg) so the slide area uses the
- *   phone's long edge even when the OS does not lock orientation
- * - Iframe is zoomed slightly to reduce Office Online letterboxing/blur
- * - Bold always-visible rotate + close; other chrome auto-hides
- * - MS / Google engine switch if one renders softer than the other
- * - NEVER navigates to the file URL (no phone download)
+ * Landscape fill uses CSS rotate(90°) so the long edge of the phone is used
+ * even when screen.orientation.lock is blocked.
+ *
+ * Chrome (menus) only appear when the student taps the center; auto-hide.
+ * Never opens the file URL in the browser (no phone download).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { getMaterialSignedUrl } from "@/lib/actions/student/materials";
 import { getFile, putFile } from "@/lib/offline/cache";
 import { useToast } from "@/components/ui/Toast";
@@ -29,6 +35,10 @@ type Material = {
 };
 
 type ViewerEngine = "office" | "google";
+
+/** Internal render size for supersampling (desktop-ish, then scale down). */
+const RENDER_W = 1280;
+const RENDER_H = 720;
 
 function fileHint(title: string, source?: string | null): string {
   return `${title || ""} ${source || ""}`.toLowerCase();
@@ -56,7 +66,6 @@ function supportsEmbed(title: string, source?: string | null): boolean {
 }
 
 function officeEmbedSrc(signedUrl: string): string {
-  // embed.aspx is designed for iframe; view.aspx is full page
   return `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(
     signedUrl
   )}`;
@@ -78,6 +87,8 @@ export default function DocumentViewerSecure({
   topicTitle?: string;
 }) {
   const { showToast } = useToast();
+  const stageRef = useRef<HTMLDivElement>(null);
+
   const [open, setOpen] = useState(false);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -85,9 +96,9 @@ export default function DocumentViewerSecure({
   const [downloading, setDownloading] = useState(false);
   const [cached, setCached] = useState(false);
   const [engine, setEngine] = useState<ViewerEngine>("office");
-  /** CSS landscape: rotate shell 90° so content uses full phone width as height */
-  const [landscape, setLandscape] = useState(false);
-  const [chromeVisible, setChromeVisible] = useState(true);
+  const [landscape, setLandscape] = useState(true);
+  const [chromeVisible, setChromeVisible] = useState(false);
+  const [stageSize, setStageSize] = useState({ w: 360, h: 640 });
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const kind = kindFrom(material.title, material.source);
@@ -98,17 +109,44 @@ export default function DocumentViewerSecure({
     void getFile(cacheKey).then((r) => setCached(Boolean(r)));
   }, [cacheKey]);
 
+  const measureStage = useCallback(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    // In CSS-rotated landscape, getBoundingClientRect is already in screen space
+    if (r.width > 0 && r.height > 0) {
+      setStageSize({ w: r.width, h: r.height });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    measureStage();
+    const onResize = () => measureStage();
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const t = setTimeout(measureStage, 100);
+    const t2 = setTimeout(measureStage, 400);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+      clearTimeout(t);
+      clearTimeout(t2);
+    };
+  }, [open, landscape, measureStage]);
+
   const bumpChrome = useCallback(() => {
     setChromeVisible(true);
     if (hideTimer.current) clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setChromeVisible(false), 4000);
+    hideTimer.current = setTimeout(() => setChromeVisible(false), 3500);
   }, []);
 
   const close = useCallback(() => {
     setOpen(false);
     setSignedUrl(null);
     setIframeLoading(true);
-    setLandscape(false);
+    setLandscape(true);
+    setChromeVisible(false);
     document.body.style.overflow = "";
     if (hideTimer.current) clearTimeout(hideTimer.current);
   }, []);
@@ -123,7 +161,20 @@ export default function DocumentViewerSecure({
   useEffect(() => {
     if (!open) return;
     document.body.style.overflow = "hidden";
-    bumpChrome();
+    // Try browser fullscreen to cover status/battery bar
+    const root = document.documentElement;
+    const req =
+      root.requestFullscreen?.bind(root) ||
+      (
+        root as HTMLElement & {
+          webkitRequestFullscreen?: () => Promise<void>;
+        }
+      ).webkitRequestFullscreen?.bind(root);
+    try {
+      void req?.();
+    } catch {
+      /* ignore */
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -138,8 +189,11 @@ export default function DocumentViewerSecure({
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => undefined);
+      }
     };
-  }, [open, close, bumpChrome]);
+  }, [open, close]);
 
   async function openViewer() {
     setLoading(true);
@@ -153,10 +207,9 @@ export default function DocumentViewerSecure({
       setEngine("office");
       setOpen(true);
       setIframeLoading(true);
-      // Default to landscape fill on open — matches how students hold slides
       setLandscape(true);
+      setChromeVisible(false);
       window.history.pushState({ ebDocFs: true }, "");
-      bumpChrome();
     } catch {
       showToast("Could not open document", "error");
     } finally {
@@ -205,10 +258,12 @@ export default function DocumentViewerSecure({
         : googleEmbedSrc(signedUrl)
       : null;
 
-  /**
-   * Landscape shell: physical phone stays portrait, we rotate the UI 90°.
-   * Width becomes 100dvh, height becomes 100dvw → uses full screen for slides.
-   */
+  // Scale factor: fit RENDER_W x RENDER_H into stage, cover (crop letterbox)
+  const scale = Math.max(
+    stageSize.w / RENDER_W,
+    stageSize.h / RENDER_H
+  );
+
   const shellStyle: CSSProperties = landscape
     ? {
         position: "fixed",
@@ -231,12 +286,7 @@ export default function DocumentViewerSecure({
         background: "#000",
         display: "flex",
         flexDirection: "column",
-        paddingTop: "env(safe-area-inset-top)",
-        paddingBottom: "env(safe-area-inset-bottom)",
       };
-
-  const fab =
-    "min-w-[52px] min-h-[52px] rounded-2xl bg-primary text-white text-lg font-bold shadow-lg flex items-center justify-center active:scale-95 border-2 border-secondary";
 
   return (
     <div
@@ -270,7 +320,7 @@ export default function DocumentViewerSecure({
             {material.title}
           </p>
           <p className="text-xs text-text-muted">
-            Fullscreen · rotate · {kind}
+            Fullscreen · tap center for menu · {kind}
           </p>
         </div>
       </button>
@@ -282,12 +332,17 @@ export default function DocumentViewerSecure({
           aria-modal="true"
           aria-label={material.title}
           onContextMenu={(e) => e.preventDefault()}
-          onClick={bumpChrome}
         >
-          {/* White slide stage — full remaining space, bright */}
+          {/* Full-bleed bright stage */}
           <div
-            className="relative flex-1 min-h-0 w-full overflow-hidden"
-            style={{ background: "#FFFFFF" }}
+            ref={stageRef}
+            className="relative flex-1 min-h-0 w-full overflow-hidden bg-white"
+            onClick={(e) => {
+              // Only toggle chrome when tapping the stage (center area)
+              e.stopPropagation();
+              if (chromeVisible) setChromeVisible(false);
+              else bumpChrome();
+            }}
           >
             {embedSrc ? (
               <>
@@ -295,137 +350,135 @@ export default function DocumentViewerSecure({
                   <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-white">
                     <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
                     <p className="text-text-secondary text-sm">
-                      Loading clear {kind}…
+                      Preparing sharp {kind}…
                     </p>
                   </div>
                 )}
                 {/*
-                  Zoom the embed slightly so Office's letterbox bars are cropped
-                  and text looks larger / clearer on a phone.
+                  Supersample: paint Office/Google at RENDER_W×RENDER_H,
+                  then scale down to cover the stage (sharper text).
                 */}
                 <div
-                  className="absolute inset-0"
+                  className="absolute left-1/2 top-1/2"
                   style={{
-                    transform: "scale(1.12)",
+                    width: RENDER_W,
+                    height: RENDER_H,
+                    transform: `translate(-50%, -50%) scale(${scale})`,
                     transformOrigin: "center center",
-                    width: "100%",
-                    height: "100%",
                   }}
                 >
                   <iframe
-                    key={engine + (signedUrl || "") + (landscape ? "L" : "P")}
+                    key={engine + (signedUrl || "")}
                     title={material.title}
                     src={embedSrc}
-                    className="absolute inset-0 w-full h-full border-0 bg-white"
+                    width={RENDER_W}
+                    height={RENDER_H}
+                    className="border-0 bg-white block"
+                    style={{ width: RENDER_W, height: RENDER_H }}
                     allow="fullscreen"
                     allowFullScreen
-                    onLoad={() => setIframeLoading(false)}
+                    onLoad={() => {
+                      setIframeLoading(false);
+                      measureStage();
+                    }}
                     sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"
                     referrerPolicy="no-referrer"
                   />
                 </div>
               </>
             ) : (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center bg-white">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
                 <p className="font-heading font-semibold text-text-primary">
                   Cannot preview this format
                 </p>
                 <p className="text-sm text-text-secondary max-w-sm">
-                  Ask the admin to upload a PDF for the sharpest reading.
+                  For the sharpest lesson slides, ask the admin to upload a PDF
+                  of this presentation.
                 </p>
               </div>
             )}
           </div>
 
-          {/* Floating controls — bold, always easy to find when chrome is on */}
-          <div
-            className="pointer-events-none absolute inset-0 z-30"
-            style={{
-              opacity: chromeVisible ? 1 : 0,
-              transition: "opacity 200ms",
-            }}
-          >
-            {/* Top bar */}
-            <div
-              className="pointer-events-auto absolute top-0 inset-x-0 flex items-center gap-2 px-3 py-2 bg-gradient-to-b from-black/80 to-transparent"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <p className="flex-1 min-w-0 text-white text-sm font-semibold truncate drop-shadow">
-                {material.title}
-              </p>
-              <button
-                type="button"
-                className="min-w-[48px] min-h-[48px] rounded-xl bg-white/20 text-white text-lg font-bold"
-                disabled={downloading || cached || !signedUrl}
-                onClick={() => void saveOffline()}
-                aria-label="Save offline in app"
+          {/* Menus — only after center tap */}
+          {chromeVisible && (
+            <div className="pointer-events-none absolute inset-0 z-30">
+              <div
+                className="pointer-events-auto absolute top-0 inset-x-0 flex items-center gap-2 px-3 py-2 bg-black/70"
+                onClick={(e) => e.stopPropagation()}
               >
-                {downloading ? "…" : cached ? "✓" : "↓"}
-              </button>
-              <button
-                type="button"
-                className="min-w-[48px] min-h-[48px] rounded-xl bg-white/20 text-white text-2xl font-bold"
-                onClick={() => {
-                  if (window.history.state?.ebDocFs) window.history.back();
-                  else close();
-                }}
-                aria-label="Close"
-              >
-                ×
-              </button>
-            </div>
-
-            {/* Bottom bar: engine + ROTATE (primary) */}
-            <div
-              className="pointer-events-auto absolute bottom-0 inset-x-0 px-3 py-3 bg-gradient-to-t from-black/85 to-transparent"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between gap-2 max-w-lg mx-auto">
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    className={`min-w-[48px] min-h-[48px] rounded-xl text-sm font-bold ${
-                      engine === "office"
-                        ? "bg-secondary text-primary-dark"
-                        : "bg-white/20 text-white"
-                    }`}
-                    onClick={() => switchEngine("office")}
-                  >
-                    MS
-                  </button>
-                  <button
-                    type="button"
-                    className={`min-w-[48px] min-h-[48px] rounded-xl text-sm font-bold ${
-                      engine === "google"
-                        ? "bg-secondary text-primary-dark"
-                        : "bg-white/20 text-white"
-                    }`}
-                    onClick={() => switchEngine("google")}
-                  >
-                    G
-                  </button>
-                </div>
-
-                {/* Primary action: ROTATE — fills whole phone via CSS landscape */}
+                <p className="flex-1 min-w-0 text-white text-sm font-semibold truncate">
+                  {material.title}
+                </p>
                 <button
                   type="button"
-                  className={fab}
-                  style={{ minWidth: 120 }}
-                  onClick={() => {
-                    setLandscape((v) => !v);
-                    bumpChrome();
-                  }}
-                  aria-label={landscape ? "Portrait" : "Landscape full screen"}
+                  className="min-w-[48px] min-h-[48px] rounded-xl bg-white/20 text-white text-lg font-bold"
+                  disabled={downloading || cached || !signedUrl}
+                  onClick={() => void saveOffline()}
+                  aria-label="Save offline in app"
                 >
-                  {landscape ? "↕ Portrait" : "↻ Rotate"}
+                  {downloading ? "…" : cached ? "✓" : "↓"}
+                </button>
+                <button
+                  type="button"
+                  className="min-w-[48px] min-h-[48px] rounded-xl bg-white/20 text-white text-2xl font-bold"
+                  onClick={() => {
+                    if (window.history.state?.ebDocFs) window.history.back();
+                    else close();
+                  }}
+                  aria-label="Close"
+                >
+                  ×
                 </button>
               </div>
-              <p className="text-center text-white/50 text-[10px] mt-2">
-                Tap slide arrows inside the viewer for next / previous · Swipe
-                may work inside the slide area
-              </p>
+
+              <div
+                className="pointer-events-auto absolute bottom-0 inset-x-0 px-3 py-3 bg-black/75"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-2 max-w-lg mx-auto">
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className={`min-w-[48px] min-h-[48px] rounded-xl text-sm font-bold ${
+                        engine === "office"
+                          ? "bg-secondary text-primary-dark"
+                          : "bg-white/20 text-white"
+                      }`}
+                      onClick={() => switchEngine("office")}
+                    >
+                      MS
+                    </button>
+                    <button
+                      type="button"
+                      className={`min-w-[48px] min-h-[48px] rounded-xl text-sm font-bold ${
+                        engine === "google"
+                          ? "bg-secondary text-primary-dark"
+                          : "bg-white/20 text-white"
+                      }`}
+                      onClick={() => switchEngine("google")}
+                    >
+                      G
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="min-h-[52px] px-5 rounded-2xl bg-primary text-white text-base font-bold border-2 border-secondary shadow-lg"
+                    onClick={() => {
+                      setLandscape((v) => !v);
+                      setTimeout(measureStage, 50);
+                      bumpChrome();
+                    }}
+                  >
+                    {landscape ? "↕ Portrait" : "↻ Landscape"}
+                  </button>
+                </div>
+                <p className="text-center text-white/45 text-[10px] mt-2">
+                  Tap center of slide to hide menu · Use slide arrows for next
+                </p>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>
