@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * In-app document viewer (PPT / Word / Excel).
- * - Card shows OPEN only (never "Download")
- * - Never assigns window.location / <a href> to the file URL (that forces phone download)
- * - Embeds Microsoft Office Online when format can be detected
- * - ↓ inside viewer = IndexedDB only (Exam Bridge Downloads)
+ * In-app PPT / Word / Excel viewer.
+ * - Open only on the card (no system download)
+ * - Full-screen, clear rendering via Office Online (primary) or Google Docs viewer (fallback)
+ * - Always-visible navigation chrome + rotate / fullscreen
+ * - Landscape orientation when supported
+ * - ↓ saves to in-app Downloads only (IndexedDB)
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getMaterialSignedUrl } from "@/lib/actions/student/materials";
 import { getFile, putFile } from "@/lib/offline/cache";
 import { useToast } from "@/components/ui/Toast";
@@ -19,6 +20,8 @@ type Material = {
   source?: string | null;
   cover_url?: string | null;
 };
+
+type ViewerEngine = "office" | "google";
 
 function fileHint(title: string, source?: string | null): string {
   return `${title || ""} ${source || ""}`.toLowerCase();
@@ -33,7 +36,7 @@ function kindFrom(title: string, source?: string | null): string {
   return "Document";
 }
 
-function supportsOfficeEmbed(title: string, source?: string | null): boolean {
+function supportsEmbed(title: string, source?: string | null): boolean {
   const t = fileHint(title, source);
   return (
     t.includes(".pptx") ||
@@ -45,8 +48,16 @@ function supportsOfficeEmbed(title: string, source?: string | null): boolean {
   );
 }
 
+/** Microsoft Office Online embed — large clear view */
 function officeEmbedSrc(signedUrl: string): string {
   return `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(
+    signedUrl
+  )}`;
+}
+
+/** Google Docs viewer — often sharper on mobile when Office letterboxes */
+function googleEmbedSrc(signedUrl: string): string {
+  return `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(
     signedUrl
   )}`;
 }
@@ -61,16 +72,21 @@ export default function DocumentViewerSecure({
   topicTitle?: string;
 }) {
   const { showToast } = useToast();
+  const shellRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
   const [open, setOpen] = useState(false);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [iframeLoading, setIframeLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [cached, setCached] = useState(false);
-  const [controlsVisible, setControlsVisible] = useState(true);
+  const [engine, setEngine] = useState<ViewerEngine>("office");
+  const [isFs, setIsFs] = useState(false);
+  const [landscape, setLandscape] = useState(false);
 
   const kind = kindFrom(material.title, material.source);
-  const canEmbed = supportsOfficeEmbed(material.title, material.source);
+  const canEmbed = supportsEmbed(material.title, material.source);
   const cacheKey = useMemo(() => `material:${material.id}`, [material.id]);
 
   useEffect(() => {
@@ -81,7 +97,20 @@ export default function DocumentViewerSecure({
     setOpen(false);
     setSignedUrl(null);
     setIframeLoading(true);
+    setIsFs(false);
+    setLandscape(false);
     document.body.style.overflow = "";
+    try {
+      const orient = screen.orientation as ScreenOrientation & {
+        unlock?: () => void;
+      };
+      orient?.unlock?.();
+    } catch {
+      /* ignore */
+    }
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
   }, []);
 
   useEffect(() => {
@@ -104,12 +133,55 @@ export default function DocumentViewerSecure({
         e.preventDefault();
       }
     };
+    const onFs = () => setIsFs(Boolean(document.fullscreenElement));
     window.addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFs);
     return () => {
       window.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFs);
       document.body.style.overflow = "";
     };
   }, [open, close]);
+
+  async function tryLandscape(lock: boolean) {
+    try {
+      const orient = screen.orientation as ScreenOrientation & {
+        lock?: (o: string) => Promise<void>;
+        unlock?: () => void;
+      };
+      if (lock && orient?.lock) {
+        await orient.lock("landscape");
+        setLandscape(true);
+      } else if (!lock && orient?.unlock) {
+        orient.unlock();
+        setLandscape(false);
+      } else {
+        setLandscape(lock);
+      }
+    } catch {
+      setLandscape(lock);
+    }
+  }
+
+  async function toggleFullscreen() {
+    const el = shellRef.current;
+    if (!el) return;
+    try {
+      if (!document.fullscreenElement) {
+        await el.requestFullscreen();
+        setIsFs(true);
+        await tryLandscape(true);
+      } else {
+        await document.exitFullscreen();
+        setIsFs(false);
+        await tryLandscape(false);
+      }
+    } catch {
+      /* iOS may block fullscreen; still try landscape CSS */
+      setIsFs((v) => !v);
+      await tryLandscape(!landscape);
+    }
+  }
 
   async function openViewer() {
     setLoading(true);
@@ -119,12 +191,16 @@ export default function DocumentViewerSecure({
         showToast(res.error, "error");
         return;
       }
-      // CRITICAL: never window.open / location.href the signed URL — browsers download .pptx
+      // Never navigate the top window to the file URL (that downloads on phone).
       setSignedUrl(res.url);
+      setEngine("office");
       setOpen(true);
       setIframeLoading(true);
       window.history.pushState({ ebDocFs: true }, "");
-      setControlsVisible(true);
+      // Auto enter fullscreen + landscape when possible
+      setTimeout(() => {
+        void toggleFullscreen();
+      }, 300);
     } catch {
       showToast("Could not open document", "error");
     } finally {
@@ -159,12 +235,28 @@ export default function DocumentViewerSecure({
     }
   }
 
+  function switchEngine(next: ViewerEngine) {
+    if (!signedUrl || next === engine) return;
+    setEngine(next);
+    setIframeLoading(true);
+  }
+
+  const embedSrc =
+    signedUrl && canEmbed
+      ? engine === "office"
+        ? officeEmbedSrc(signedUrl)
+        : googleEmbedSrc(signedUrl)
+      : null;
+
+  // Large bottom controls always visible
+  const controlBtn =
+    "min-w-[48px] min-h-[48px] rounded-xl bg-white/15 text-white text-base font-semibold flex items-center justify-center active:bg-white/25";
+
   return (
     <div
       className="space-y-3 select-none"
       onContextMenu={(e) => e.preventDefault()}
     >
-      {/* OPEN ONLY — no Download on the card */}
       <button
         type="button"
         onClick={() => void openViewer()}
@@ -192,105 +284,150 @@ export default function DocumentViewerSecure({
             {material.title}
           </p>
           <p className="text-xs text-text-muted">
-            Open in Exam Bridge · {kind}
+            Open fullscreen · {kind}
           </p>
         </div>
       </button>
 
       {open && (
         <div
+          ref={shellRef}
           className="fixed inset-0 z-[100] flex flex-col bg-black"
+          style={{
+            width: "100vw",
+            height: "100dvh",
+            paddingTop: "env(safe-area-inset-top)",
+            paddingBottom: "env(safe-area-inset-bottom)",
+          }}
           role="dialog"
           aria-modal="true"
           aria-label={material.title}
           onContextMenu={(e) => e.preventDefault()}
-          onClick={() => setControlsVisible((v) => !v)}
         >
-          <div
-            className={`absolute right-3 z-30 flex gap-2 transition-opacity ${
-              controlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"
-            }`}
-            style={{ top: "calc(0.75rem + env(safe-area-inset-top))" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {canEmbed && signedUrl && (
-              <button
-                type="button"
-                className="min-w-[44px] min-h-[44px] rounded-full bg-black/50 text-white text-lg flex items-center justify-center disabled:opacity-50"
-                disabled={downloading || cached}
-                onClick={() => void saveOffline()}
-                aria-label="Save offline in app"
-                title={cached ? "Saved in app" : "Save offline in app"}
-              >
-                {downloading ? "…" : cached ? "✓" : "↓"}
-              </button>
-            )}
+          {/* Top title strip — compact */}
+          <div className="shrink-0 flex items-center gap-2 px-3 py-2 bg-black border-b border-white/10">
+            <p className="flex-1 min-w-0 text-white text-sm font-semibold truncate">
+              {material.title}
+            </p>
             <button
               type="button"
-              aria-label="Close"
-              className="min-w-[44px] min-h-[44px] rounded-full bg-black/50 text-white text-xl flex items-center justify-center"
+              className={controlBtn}
+              disabled={downloading || cached || !signedUrl}
+              onClick={() => void saveOffline()}
+              aria-label="Save offline in app"
+              title={cached ? "Saved in app" : "Save offline in app"}
+            >
+              {downloading ? "…" : cached ? "✓" : "↓"}
+            </button>
+            <button
+              type="button"
+              className={controlBtn}
               onClick={() => {
                 if (window.history.state?.ebDocFs) window.history.back();
                 else close();
               }}
+              aria-label="Close"
             >
               ×
             </button>
           </div>
 
-          <div
-            className="absolute left-3 z-20 max-w-[60%] pointer-events-none"
-            style={{ top: "calc(0.75rem + env(safe-area-inset-top))" }}
-          >
-            <p className="text-white text-sm font-semibold truncate drop-shadow">
-              {material.title}
-            </p>
-          </div>
-
-          <div className="flex-1 min-h-0 w-full relative bg-neutral-950">
-            {signedUrl && canEmbed ? (
+          {/* Viewer fills ALL remaining space — reduces letterbox / blur from small iframe */}
+          <div className="relative flex-1 min-h-0 w-full bg-white">
+            {embedSrc ? (
               <>
                 {iframeLoading && (
-                  <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-neutral-950">
+                  <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-neutral-900">
                     <div className="h-8 w-8 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <p className="text-white/80 text-sm">Loading {kind}…</p>
+                    <p className="text-white/80 text-sm">
+                      Loading clear {kind} view…
+                    </p>
                   </div>
                 )}
                 <iframe
+                  ref={iframeRef}
+                  key={engine + (signedUrl || "")}
                   title={material.title}
-                  src={officeEmbedSrc(signedUrl)}
+                  src={embedSrc}
                   className="absolute inset-0 w-full h-full border-0"
+                  allow="fullscreen; autoplay"
                   allowFullScreen
                   onLoad={() => setIframeLoading(false)}
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"
                   referrerPolicy="no-referrer"
                 />
               </>
             ) : signedUrl ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center bg-neutral-950">
                 <p className="text-white font-heading font-semibold">
                   Cannot preview this file type in the app
                 </p>
                 <p className="text-white/70 text-sm max-w-sm">
-                  This file is not opened as a phone download. Ask the admin to
-                  upload a PDF version for in-app reading.
+                  Ask the admin to upload a PDF for the sharpest in-app reading.
                 </p>
-                <button
-                  type="button"
-                  className="mt-2 min-h-[44px] px-4 rounded-full bg-white/20 text-white text-sm"
-                  onClick={() => {
-                    if (window.history.state?.ebDocFs) window.history.back();
-                    else close();
-                  }}
-                >
-                  Close
-                </button>
               </div>
             ) : (
-              <div className="absolute inset-0 flex items-center justify-center">
+              <div className="absolute inset-0 flex items-center justify-center bg-neutral-950">
                 <p className="text-white/80 text-sm">Loading…</p>
               </div>
             )}
+          </div>
+
+          {/* ALWAYS-VISIBLE bottom toolbar */}
+          <div className="shrink-0 bg-black border-t border-white/15 px-2 py-2 safe-area-pb">
+            <div className="flex items-center justify-between gap-1 max-w-lg mx-auto">
+              {/* Engine switch for clearer rendering */}
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  className={`${controlBtn} text-xs px-2 ${
+                    engine === "office" ? "ring-2 ring-secondary" : ""
+                  }`}
+                  onClick={() => switchEngine("office")}
+                  title="Microsoft viewer"
+                >
+                  MS
+                </button>
+                <button
+                  type="button"
+                  className={`${controlBtn} text-xs px-2 ${
+                    engine === "google" ? "ring-2 ring-secondary" : ""
+                  }`}
+                  onClick={() => switchEngine("google")}
+                  title="Google viewer (often clearer)"
+                >
+                  G
+                </button>
+              </div>
+
+              <p className="text-white/50 text-[10px] text-center px-1 hidden sm:block">
+                Use arrows inside the slide to change pages
+              </p>
+
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  className={controlBtn}
+                  onClick={() => void tryLandscape(!landscape)}
+                  aria-label="Rotate"
+                  title="Rotate / landscape"
+                >
+                  ↻
+                </button>
+                <button
+                  type="button"
+                  className={controlBtn}
+                  onClick={() => void toggleFullscreen()}
+                  aria-label="Fullscreen"
+                  title={isFs ? "Exit fullscreen" : "Fullscreen"}
+                >
+                  {isFs ? "⛶" : "⛶"}
+                </button>
+              </div>
+            </div>
+            <p className="text-center text-white/40 text-[10px] mt-1">
+              Slide controls are inside the viewer · Rotate phone for landscape
+            </p>
           </div>
         </div>
       )}
