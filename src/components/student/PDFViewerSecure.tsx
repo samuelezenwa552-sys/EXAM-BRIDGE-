@@ -400,10 +400,10 @@ export default function PDFViewerSecure({
       };
       await putFile(cacheKey, blob, meta);
       setCached(true);
-      showToast("Saved to downloads", "success");
+      showToast("Saved to app downloads", "success");
     } catch {
       setError("Download failed");
-      showToast("Download failed", "error");
+      showToast("Could not save offline", "error");
     } finally {
       setDownloading(false);
     }
@@ -487,8 +487,8 @@ export default function PDFViewerSecure({
                   e.stopPropagation();
                   void downloadOffline();
                 }}
-                aria-label="Download for offline"
-                title={cached ? "Downloaded" : "Download"}
+                aria-label="Save offline in app"
+                title={cached ? "Saved in app" : "Save offline in app"}
               >
                 {downloading ? "…" : cached ? "✓" : "↓"}
               </button>

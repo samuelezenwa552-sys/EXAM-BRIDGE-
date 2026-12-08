@@ -2,10 +2,10 @@
 
 /**
  * In-app Office / document viewer (PPT, Word, Excel).
- * - NEVER triggers system downloads (no <a download>, no window.open to file).
- * - Online: Microsoft Office Online embed (slide arrows / swipe work inside iframe).
- * - "Save offline" stores blob in IndexedDB only (Exam Bridge Downloads page).
- * - Full-screen overlay; phone back / Escape closes.
+ * Same UX as PDF:
+ * - Card: Open only (tap to open) — no download on the card
+ * - Fullscreen viewer: ↓ saves to in-app Downloads (IndexedDB), never phone storage
+ * - Microsoft Office Online embed for slide navigation while online
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -95,7 +95,6 @@ export default function DocumentViewerSecure({
         if (window.history.state?.ebDocFs) window.history.back();
         else close();
       }
-      // Discourage browser save / print of the outer page while viewer is open
       if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "p")) {
         e.preventDefault();
       }
@@ -146,25 +145,25 @@ export default function DocumentViewerSecure({
         coverUrl: material.cover_url || null,
       });
       setCached(true);
-      showToast("Saved in app Downloads (not phone storage)", "success");
+      showToast("Saved to downloads", "success");
     } catch {
-      showToast("Could not save offline copy", "error");
+      showToast("Could not save offline", "error");
     } finally {
       setDownloading(false);
     }
   }
 
   return (
-    <>
-      {/* Preview card — opens in-app only */}
+    <div className="space-y-3 select-none" onContextMenu={(e) => e.preventDefault()}>
+      {/* Card: Open ONLY — same pattern as PDF */}
       <button
         type="button"
         onClick={() => void openViewer()}
         disabled={loading}
-        className="w-full text-left rounded-2xl border border-border overflow-hidden bg-gradient-to-br from-primary-light via-cream to-accent-light shadow-soft active:scale-[0.99] transition"
+        className="w-full text-left rounded-2xl overflow-hidden border border-border bg-surface shadow-sm active:scale-[0.99] transition"
       >
-        <div className="flex items-center gap-3 p-4">
-          <div className="h-14 w-14 shrink-0 rounded-xl bg-primary text-white flex items-center justify-center font-heading font-bold text-xs">
+        <div className="relative w-full aspect-[4/3] bg-gradient-to-br from-primary-light via-cream to-accent-light flex items-center justify-center">
+          <span className="h-16 w-16 rounded-2xl bg-primary text-white flex items-center justify-center font-heading font-bold text-sm">
             {kind === "PowerPoint"
               ? "PPT"
               : kind === "Word"
@@ -172,20 +171,20 @@ export default function DocumentViewerSecure({
                 : kind === "Spreadsheet"
                   ? "XLS"
                   : "DOC"}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="font-heading font-semibold text-text-primary truncate">
-              {material.title}
-            </p>
-            <p className="text-xs text-text-secondary mt-0.5">
-              {loading
-                ? "Opening…"
-                : "Opens inside Exam Bridge · No phone download"}
-            </p>
-          </div>
-          <span className="text-primary text-sm font-semibold shrink-0">
-            Open
           </span>
+          <div className="absolute inset-0 flex items-end justify-center pb-3">
+            <span className="text-xs text-white/90 bg-black/45 px-2 py-1 rounded-full">
+              {loading ? "Opening…" : "Tap to open"}
+            </span>
+          </div>
+        </div>
+        <div className="px-3 py-2.5">
+          <p className="text-sm font-semibold text-text-primary truncate">
+            {material.title}
+          </p>
+          <p className="text-xs text-text-muted">
+            Tap to open fullscreen {kind.toLowerCase()} viewer
+          </p>
         </div>
       </button>
 
@@ -198,47 +197,45 @@ export default function DocumentViewerSecure({
           onContextMenu={(e) => e.preventDefault()}
           onClick={() => setControlsVisible((v) => !v)}
         >
-          {/* Top bar */}
+          {/* Top controls: ↓ (in-app only) + ×  — same idea as PDF */}
           <div
-            className={`absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 bg-gradient-to-b from-black/85 to-transparent transition-opacity ${
+            className={`absolute top-3 right-3 z-30 flex gap-2 transition-opacity pt-[env(safe-area-inset-top)] ${
               controlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"
             }`}
+            style={{ top: "calc(0.75rem + env(safe-area-inset-top))" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="min-w-0 flex-1">
-              <p className="text-white font-heading font-semibold text-sm truncate">
-                {material.title}
-              </p>
-              <p className="text-white/60 text-[11px]">
-                {kind} · In-app only · Rotate for landscape
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {canEmbed && signedUrl && (
-                <button
-                  type="button"
-                  className="h-9 px-3 rounded-full bg-white/15 text-white text-xs font-medium disabled:opacity-50"
-                  disabled={downloading || cached}
-                  onClick={() => void saveOffline()}
-                >
-                  {downloading ? "…" : cached ? "Saved" : "Save offline"}
-                </button>
-              )}
+            {canEmbed && signedUrl && (
               <button
                 type="button"
-                aria-label="Close"
-                className="h-10 w-10 rounded-full bg-white/20 text-white text-xl leading-none"
-                onClick={() => {
-                  if (window.history.state?.ebDocFs) window.history.back();
-                  else close();
-                }}
+                className="min-w-[44px] min-h-[44px] rounded-full bg-black/50 text-white text-lg flex items-center justify-center disabled:opacity-50"
+                disabled={downloading || cached}
+                onClick={() => void saveOffline()}
+                aria-label="Save for offline in app"
+                title={cached ? "Saved in app" : "Save offline in app"}
               >
-                ×
+                {downloading ? "…" : cached ? "✓" : "↓"}
               </button>
-            </div>
+            )}
+            <button
+              type="button"
+              aria-label="Close"
+              className="min-w-[44px] min-h-[44px] rounded-full bg-black/50 text-white text-xl flex items-center justify-center"
+              onClick={() => {
+                if (window.history.state?.ebDocFs) window.history.back();
+                else close();
+              }}
+            >
+              ×
+            </button>
           </div>
 
-          {/* Viewer */}
+          <div className="absolute top-3 left-3 z-20 max-w-[60%] pointer-events-none pt-[env(safe-area-inset-top)]">
+            <p className="text-white text-sm font-semibold truncate drop-shadow">
+              {material.title}
+            </p>
+          </div>
+
           <div className="flex-1 min-h-0 w-full relative bg-neutral-950">
             {signedUrl && canEmbed ? (
               <>
@@ -246,9 +243,6 @@ export default function DocumentViewerSecure({
                   <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-neutral-950">
                     <div className="h-8 w-8 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     <p className="text-white/80 text-sm">Loading {kind}…</p>
-                    <p className="text-white/50 text-xs px-6 text-center">
-                      Use arrows inside the slides · Rotate phone for full view
-                    </p>
                   </div>
                 )}
                 <iframe
@@ -267,8 +261,7 @@ export default function DocumentViewerSecure({
                   Preview not available for this format
                 </p>
                 <p className="text-white/70 text-sm max-w-sm">
-                  Upload a PDF version of this file for the same in-app reader
-                  used for notes (works offline too).
+                  Ask admin to also upload a PDF for offline in-app reading.
                 </p>
               </div>
             ) : (
@@ -277,20 +270,8 @@ export default function DocumentViewerSecure({
               </div>
             )}
           </div>
-
-          <div
-            className={`absolute bottom-0 inset-x-0 z-20 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-6 bg-gradient-to-t from-black/80 to-transparent transition-opacity ${
-              controlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"
-            }`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-center text-white/75 text-xs">
-              Swipe or use arrows in the slides · Rotate phone · Tap for controls
-              · × closes · No save to phone gallery
-            </p>
-          </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
