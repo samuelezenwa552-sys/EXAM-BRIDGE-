@@ -109,11 +109,14 @@ export async function getMaterialSignedUrl(
       return { url: material.source, subscriptionExpiresAt: expiresAt };
     }
 
-    // Prefer admin client for reliable signed URLs on private buckets
+    // Prefer admin client for reliable signed URLs on private buckets.
+    // Documents need a longer TTL so Microsoft Office Online can fetch the file.
+    const ttlSeconds =
+      material.type === "document" ? 3600 : material.type === "pdf" ? 900 : 600;
     const admin = createAdminClient();
     const { data: signed, error: signErr } = await admin.storage
       .from(bucket)
-      .createSignedUrl(path, 300);
+      .createSignedUrl(path, ttlSeconds);
 
     if (signErr || !signed?.signedUrl) {
       return { error: signErr?.message || "Could not create signed URL" };
