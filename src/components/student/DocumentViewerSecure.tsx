@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * In-app Office / document viewer (PPT, Word, Excel).
- * Same UX as PDF:
- * - Card: Open only (tap to open) — no download on the card
- * - Fullscreen viewer: ↓ saves to in-app Downloads (IndexedDB), never phone storage
- * - Microsoft Office Online embed for slide navigation while online
+ * In-app document viewer (PPT / Word / Excel).
+ * - Card shows OPEN only (never "Download")
+ * - Never assigns window.location / <a href> to the file URL (that forces phone download)
+ * - Embeds Microsoft Office Online when format can be detected
+ * - ↓ inside viewer = IndexedDB only (Exam Bridge Downloads)
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -20,24 +20,28 @@ type Material = {
   cover_url?: string | null;
 };
 
-function kindFromTitle(title: string): string {
-  const t = title.toLowerCase();
-  if (t.endsWith(".pptx") || t.endsWith(".ppt")) return "PowerPoint";
-  if (t.endsWith(".docx") || t.endsWith(".doc")) return "Word";
-  if (t.endsWith(".xlsx") || t.endsWith(".xls") || t.endsWith(".csv"))
+function fileHint(title: string, source?: string | null): string {
+  return `${title || ""} ${source || ""}`.toLowerCase();
+}
+
+function kindFrom(title: string, source?: string | null): string {
+  const t = fileHint(title, source);
+  if (t.includes(".pptx") || t.includes(".ppt")) return "PowerPoint";
+  if (t.includes(".docx") || t.includes(".doc")) return "Word";
+  if (t.includes(".xlsx") || t.includes(".xls") || t.includes(".csv"))
     return "Spreadsheet";
   return "Document";
 }
 
-function supportsOfficeEmbed(title: string): boolean {
-  const t = title.toLowerCase();
+function supportsOfficeEmbed(title: string, source?: string | null): boolean {
+  const t = fileHint(title, source);
   return (
-    t.endsWith(".pptx") ||
-    t.endsWith(".ppt") ||
-    t.endsWith(".docx") ||
-    t.endsWith(".doc") ||
-    t.endsWith(".xlsx") ||
-    t.endsWith(".xls")
+    t.includes(".pptx") ||
+    t.includes(".ppt") ||
+    t.includes(".docx") ||
+    t.includes(".doc") ||
+    t.includes(".xlsx") ||
+    t.includes(".xls")
   );
 }
 
@@ -64,8 +68,9 @@ export default function DocumentViewerSecure({
   const [downloading, setDownloading] = useState(false);
   const [cached, setCached] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
-  const kind = kindFromTitle(material.title);
-  const canEmbed = supportsOfficeEmbed(material.title);
+
+  const kind = kindFrom(material.title, material.source);
+  const canEmbed = supportsOfficeEmbed(material.title, material.source);
   const cacheKey = useMemo(() => `material:${material.id}`, [material.id]);
 
   useEffect(() => {
@@ -114,6 +119,7 @@ export default function DocumentViewerSecure({
         showToast(res.error, "error");
         return;
       }
+      // CRITICAL: never window.open / location.href the signed URL — browsers download .pptx
       setSignedUrl(res.url);
       setOpen(true);
       setIframeLoading(true);
@@ -145,7 +151,7 @@ export default function DocumentViewerSecure({
         coverUrl: material.cover_url || null,
       });
       setCached(true);
-      showToast("Saved to downloads", "success");
+      showToast("Saved to app downloads", "success");
     } catch {
       showToast("Could not save offline", "error");
     } finally {
@@ -154,8 +160,11 @@ export default function DocumentViewerSecure({
   }
 
   return (
-    <div className="space-y-3 select-none" onContextMenu={(e) => e.preventDefault()}>
-      {/* Card: Open ONLY — same pattern as PDF */}
+    <div
+      className="space-y-3 select-none"
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {/* OPEN ONLY — no Download on the card */}
       <button
         type="button"
         onClick={() => void openViewer()}
@@ -183,7 +192,7 @@ export default function DocumentViewerSecure({
             {material.title}
           </p>
           <p className="text-xs text-text-muted">
-            Tap to open fullscreen {kind.toLowerCase()} viewer
+            Open in Exam Bridge · {kind}
           </p>
         </div>
       </button>
@@ -197,9 +206,8 @@ export default function DocumentViewerSecure({
           onContextMenu={(e) => e.preventDefault()}
           onClick={() => setControlsVisible((v) => !v)}
         >
-          {/* Top controls: ↓ (in-app only) + ×  — same idea as PDF */}
           <div
-            className={`absolute top-3 right-3 z-30 flex gap-2 transition-opacity pt-[env(safe-area-inset-top)] ${
+            className={`absolute right-3 z-30 flex gap-2 transition-opacity ${
               controlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"
             }`}
             style={{ top: "calc(0.75rem + env(safe-area-inset-top))" }}
@@ -211,7 +219,7 @@ export default function DocumentViewerSecure({
                 className="min-w-[44px] min-h-[44px] rounded-full bg-black/50 text-white text-lg flex items-center justify-center disabled:opacity-50"
                 disabled={downloading || cached}
                 onClick={() => void saveOffline()}
-                aria-label="Save for offline in app"
+                aria-label="Save offline in app"
                 title={cached ? "Saved in app" : "Save offline in app"}
               >
                 {downloading ? "…" : cached ? "✓" : "↓"}
@@ -230,7 +238,10 @@ export default function DocumentViewerSecure({
             </button>
           </div>
 
-          <div className="absolute top-3 left-3 z-20 max-w-[60%] pointer-events-none pt-[env(safe-area-inset-top)]">
+          <div
+            className="absolute left-3 z-20 max-w-[60%] pointer-events-none"
+            style={{ top: "calc(0.75rem + env(safe-area-inset-top))" }}
+          >
             <p className="text-white text-sm font-semibold truncate drop-shadow">
               {material.title}
             </p>
@@ -258,11 +269,22 @@ export default function DocumentViewerSecure({
             ) : signedUrl ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
                 <p className="text-white font-heading font-semibold">
-                  Preview not available for this format
+                  Cannot preview this file type in the app
                 </p>
                 <p className="text-white/70 text-sm max-w-sm">
-                  Ask admin to also upload a PDF for offline in-app reading.
+                  This file is not opened as a phone download. Ask the admin to
+                  upload a PDF version for in-app reading.
                 </p>
+                <button
+                  type="button"
+                  className="mt-2 min-h-[44px] px-4 rounded-full bg-white/20 text-white text-sm"
+                  onClick={() => {
+                    if (window.history.state?.ebDocFs) window.history.back();
+                    else close();
+                  }}
+                >
+                  Close
+                </button>
               </div>
             ) : (
               <div className="absolute inset-0 flex items-center justify-center">
