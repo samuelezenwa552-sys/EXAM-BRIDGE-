@@ -8,6 +8,7 @@ export type AdminMaterialRow = {
   source: string | null;
   order_index: number;
   cover_url?: string | null;
+  availability?: "held" | "released" | null;
 };
 
 export async function adminListMaterialsByTopic(topicId: string): Promise<AdminMaterialRow[]> {

@@ -12,6 +12,8 @@ export type PlatformSettings = {
   telegram_support_url: string;
   payment_mode: PaymentMode;
   flutterwave_public_key: string;
+  /** hold = no student video play; release = individual released videos play */
+  videos_global: "hold" | "release";
 };
 
 const defaults: PlatformSettings = {
@@ -23,6 +25,7 @@ const defaults: PlatformSettings = {
   telegram_support_url: "",
   payment_mode: "manual",
   flutterwave_public_key: "",
+  videos_global: "hold",
 };
 
 async function readSettings(): Promise<Record<string, string>> {
@@ -52,6 +55,10 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
     telegram_support_url: map.telegram_support_url || "",
     payment_mode: mode === "flutterwave" ? "flutterwave" : "manual",
     flutterwave_public_key: map.flutterwave_public_key || "",
+    videos_global:
+      (map.videos_global || "hold").trim().toLowerCase() === "release"
+        ? "release"
+        : "hold",
   };
 }
 

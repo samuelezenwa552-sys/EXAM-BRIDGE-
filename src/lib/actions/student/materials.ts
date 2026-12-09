@@ -2,10 +2,24 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  canAccessMaterial,
+  getVideosGlobal,
+  comingSoonMessage,
+  heldDocumentMessage,
+} from "@/lib/data/contentAvailability";
 
 export type SignedUrlResult =
   | { url: string; expiresAt?: string; subscriptionExpiresAt?: string | null }
   | { error: string };
+
+export type MaterialAccessResult =
+  | { ok: true; type: string; title: string }
+  | {
+      ok: false;
+      error: string;
+      code: "auth" | "subscription" | "held" | "video_global_hold" | "not_found";
+    };
 
 export async function getMySubscriptionStatus(): Promise<{
   active: boolean;
@@ -27,6 +41,75 @@ export async function getMySubscriptionStatus(): Promise<{
     return { active, expiresAt };
   } catch {
     return { active: false, expiresAt: null };
+  }
+}
+
+/** Online check for Downloads — no URL issued. */
+export async function checkMaterialAccess(
+  materialId: string
+): Promise<MaterialAccessResult> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return { ok: false, error: "Not signed in", code: "auth" };
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("subscription_expires_at")
+      .eq("id", user.id)
+      .maybeSingle();
+    const expiresAt = profile?.subscription_expires_at ?? null;
+    if (!expiresAt || new Date(expiresAt) <= new Date()) {
+      return { ok: false, error: "Subscription required", code: "subscription" };
+    }
+
+    const { data: material, error: matErr } = await supabase
+      .from("materials")
+      .select("id, type, title, availability")
+      .eq("id", materialId)
+      .maybeSingle();
+
+    if (matErr || !material) {
+      return { ok: false, error: "Material not found", code: "not_found" };
+    }
+
+    const videosGlobal = await getVideosGlobal();
+    const gate = canAccessMaterial({
+      type: material.type as string,
+      availability: (material as { availability?: string }).availability,
+      videosGlobal,
+    });
+    if (!gate.ok) {
+      if (gate.reason === "video_global_hold") {
+        return {
+          ok: false,
+          error: comingSoonMessage(),
+          code: "video_global_hold",
+        };
+      }
+      return {
+        ok: false,
+        error:
+          material.type === "video"
+            ? comingSoonMessage()
+            : heldDocumentMessage(),
+        code: "held",
+      };
+    }
+
+    return {
+      ok: true,
+      type: material.type as string,
+      title: material.title as string,
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Access check failed",
+      code: "not_found",
+    };
   }
 }
 
@@ -53,7 +136,7 @@ export async function getMaterialSignedUrl(
 
     const { data: material, error: matErr } = await supabase
       .from("materials")
-      .select("id, type, source, source_type, title")
+      .select("id, type, source, source_type, title, availability")
       .eq("id", materialId)
       .maybeSingle();
 
@@ -61,9 +144,21 @@ export async function getMaterialSignedUrl(
       return { error: "Material not found" };
     }
 
+    const videosGlobal = await getVideosGlobal();
+    const gate = canAccessMaterial({
+      type: material.type as string,
+      availability: (material as { availability?: string }).availability,
+      videosGlobal,
+    });
+    if (!gate.ok) {
+      if (gate.reason === "video_global_hold" || material.type === "video") {
+        return { error: comingSoonMessage() };
+      }
+      return { error: heldDocumentMessage() };
+    }
+
     const sourceType = (material.source_type as string) || "supabase";
 
-    // activity log (best-effort)
     try {
       await supabase.from("activity_logs").insert({
         student_id: user.id,
@@ -71,19 +166,17 @@ export async function getMaterialSignedUrl(
         metadata: { materialId, type: material.type },
       });
     } catch {
-      /* table may not exist */
+      /* optional */
     }
 
     if (sourceType === "cloudflare") {
-      // Plain stream URL until token auth is added
-      const id = material.source;
+      const id = material.source as string;
       const url = id.startsWith("http")
         ? id
         : `https://customer.cloudflarestream.com/${id}/manifest/video.m3u8`;
       return { url, subscriptionExpiresAt: expiresAt };
     }
 
-    // supabase storage path: may be "videos/..." or relative "topicId/file"
     let path = material.source as string;
     let bucket =
       material.type === "pdf"
@@ -106,11 +199,12 @@ export async function getMaterialSignedUrl(
       (material.type === "image" || material.type === "summary_image") &&
       path.startsWith("http")
     ) {
-      return { url: material.source, subscriptionExpiresAt: expiresAt };
+      return {
+        url: material.source as string,
+        subscriptionExpiresAt: expiresAt,
+      };
     }
 
-    // Prefer admin client for reliable signed URLs on private buckets.
-    // Documents need a longer TTL so Microsoft Office Online can fetch the file.
     const ttlSeconds =
       material.type === "document" ? 3600 : material.type === "pdf" ? 900 : 600;
     const admin = createAdminClient();
@@ -133,7 +227,6 @@ export async function getMaterialSignedUrl(
   }
 }
 
-/** Topic hero summary image — no subscription required. */
 export async function getTopicSummaryImageUrl(
   topicId: string
 ): Promise<{ url: string } | { error: string }> {
@@ -141,7 +234,7 @@ export async function getTopicSummaryImageUrl(
     const supabase = await createClient();
     const { data: material } = await supabase
       .from("materials")
-      .select("id, type, source, source_type")
+      .select("id, type, source, source_type, availability")
       .eq("topic_id", topicId)
       .eq("type", "summary_image")
       .order("order_index")
@@ -150,8 +243,13 @@ export async function getTopicSummaryImageUrl(
 
     if (!material?.source) return { error: "No summary image" };
 
-    if (material.source.startsWith("http")) {
-      return { url: material.source };
+    const avail = (
+      (material as { availability?: string }).availability || "released"
+    ).toLowerCase();
+    if (avail === "held") return { error: "Summary temporarily unavailable" };
+
+    if ((material.source as string).startsWith("http")) {
+      return { url: material.source as string };
     }
 
     let path = material.source as string;
@@ -168,31 +266,35 @@ export async function getTopicSummaryImageUrl(
       .from(bucket)
       .createSignedUrl(path, 600);
     if (error || !signed?.signedUrl) {
-      return { error: error?.message || "Could not sign URL" };
+      return { error: error?.message || "Could not load image" };
     }
     return { url: signed.signedUrl };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Failed" };
+    return {
+      error: e instanceof Error ? e.message : "Failed to load summary image",
+    };
   }
 }
 
-/** Signed URL for a material cover image (private covers bucket). */
-export async function getCoverSignedUrl(
-  coverPath: string | null | undefined
+export async function getMaterialCoverUrl(
+  materialId: string
 ): Promise<{ url: string } | { error: string }> {
-  if (!coverPath) return { error: "No cover" };
   try {
-    if (coverPath.startsWith("http")) return { url: coverPath };
-
-    let path = coverPath;
-    if (path.startsWith("covers/")) path = path.slice("covers/".length);
-
+    const supabase = await createClient();
+    const { data: material } = await supabase
+      .from("materials")
+      .select("cover_url")
+      .eq("id", materialId)
+      .maybeSingle();
+    if (!material?.cover_url) return { error: "No cover" };
+    const path = material.cover_url as string;
+    if (path.startsWith("http")) return { url: path };
     const admin = createAdminClient();
     const { data, error } = await admin.storage
       .from("covers")
       .createSignedUrl(path, 600);
     if (error || !data?.signedUrl) {
-      return { error: error?.message || "Could not sign cover URL" };
+      return { error: error?.message || "Could not load cover" };
     }
     return { url: data.signedUrl };
   } catch (e) {

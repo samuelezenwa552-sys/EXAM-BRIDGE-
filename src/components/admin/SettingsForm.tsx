@@ -15,6 +15,8 @@ export type AdminSettingsValues = {
   telegram_support_url: string;
   payment_mode: string;
   flutterwave_public_key: string;
+  /** hold | release — global video lessons gate */
+  videos_global: string;
   /** write-only: the stored value is never sent to the browser */
   flutterwave_secret_key?: string;
   flutterwave_webhook_secret?: string;
@@ -92,6 +94,7 @@ export default function SettingsForm({
       fd.set("telegram_support_url", v.telegram_support_url);
       fd.set("payment_mode", v.payment_mode);
       fd.set("flutterwave_public_key", v.flutterwave_public_key);
+      fd.set("videos_global", v.videos_global === "release" ? "release" : "hold");
       if (v.flutterwave_secret_key) fd.set("flutterwave_secret_key", v.flutterwave_secret_key);
       if (v.flutterwave_webhook_secret)
         fd.set("flutterwave_webhook_secret", v.flutterwave_webhook_secret);
@@ -111,7 +114,49 @@ export default function SettingsForm({
         <p className="text-sm font-semibold text-text-primary mb-1.5">
           Payment mode
         </p>
-        <PaymentModeToggle
+        
+      <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
+        <div>
+          <p className="font-heading font-bold text-sm text-text-primary">
+            Video lessons (all students)
+          </p>
+          <p className="text-xs text-text-muted mt-1 leading-relaxed">
+            Global control. When HOLD, no student can play any video — even if that
+            video is marked Released on its topic page. Individual Release only
+            works after you set this to RELEASE.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              { id: "hold", label: "HOLD", sub: "Coming Soon everywhere" },
+              { id: "release", label: "RELEASE", sub: "Released videos can play" },
+            ] as const
+          ).map((o) => {
+            const on = (v.videos_global || "hold") === o.id;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => set("videos_global")(o.id)}
+                aria-pressed={on}
+                className={cn(
+                  "text-left rounded-2xl border p-3 min-h-[64px] transition-all",
+                  on
+                    ? "border-primary bg-primary-light shadow-card"
+                    : "border-border bg-surface hover:border-primary/40"
+                )}
+              >
+                <span className="font-heading font-bold text-sm text-text-primary">
+                  {o.label}
+                </span>
+                <span className="block text-xs text-text-muted mt-0.5">{o.sub}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+<PaymentModeToggle
           value={v.payment_mode === "flutterwave" ? "flutterwave" : "manual"}
           onChange={(m) => set("payment_mode")(m)}
         />

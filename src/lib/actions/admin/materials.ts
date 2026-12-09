@@ -203,6 +203,7 @@ export async function finalizeMaterial(input: {
       source: input.path,
       source_type: input.sourceType || "supabase",
       order_index: (maxRow?.order_index ?? -1) + 1,
+      availability: "held",
     };
 
     const { data: inserted, error } = await supabase
@@ -213,6 +214,11 @@ export async function finalizeMaterial(input: {
     if (error) {
       if (error.message.includes("source_type")) {
         delete row.source_type;
+      }
+      if (error.message.includes("availability")) {
+        delete row.availability;
+      }
+      if (error.message.includes("source_type") || error.message.includes("availability")) {
         const { data: inserted2, error: e2 } = await supabase
           .from("materials")
           .insert(row)
@@ -278,12 +284,14 @@ export async function createMaterial(formData: FormData) {
     source,
     source_type,
     order_index: (maxRow?.order_index ?? -1) + 1,
+    availability: "held",
   };
 
   const { error } = await supabase.from("materials").insert(row);
   if (error) {
-    if (error.message.includes("source_type")) {
-      delete row.source_type;
+    if (error.message.includes("source_type")) delete row.source_type;
+    if (error.message.includes("availability")) delete row.availability;
+    if (error.message.includes("source_type") || error.message.includes("availability")) {
       const { error: e2 } = await supabase.from("materials").insert(row);
       if (e2) return { success: false as const, error: e2.message };
     } else {
@@ -467,6 +475,37 @@ export async function removeMaterialCover(input: {
     return {
       success: false,
       error: e instanceof Error ? e.message : "Failed to remove cover",
+    };
+  }
+}
+
+
+/** Hold or release a single material (video, PDF, document, image). */
+export async function setMaterialAvailability(input: {
+  materialId: string;
+  topicId: string;
+  availability: "held" | "released";
+}): Promise<{ success: true } | { success: false; error: string }> {
+  const auth = await requireAdmin();
+  if (!auth.ok) return { success: false, error: auth.error };
+  if (!input.materialId || !["held", "released"].includes(input.availability)) {
+    return { success: false, error: "Invalid availability" };
+  }
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("materials")
+      .update({ availability: input.availability })
+      .eq("id", input.materialId);
+    if (error) return { success: false, error: error.message };
+    revalidatePath(`/admin/topics/${input.topicId}/materials`);
+    revalidatePath("/subjects");
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (e) {
+    return {
+      success: false,
+      error: e instanceof Error ? e.message : "Failed to update availability",
     };
   }
 }

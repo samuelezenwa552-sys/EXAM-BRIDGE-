@@ -17,6 +17,7 @@ import {
   requestCoverUploadUrl,
   setMaterialCover,
   removeMaterialCover,
+  setMaterialAvailability,
 } from "@/lib/actions/admin/materials";
 import type { AdminMaterialRow } from "@/lib/data/admin/materials";
 
@@ -327,10 +328,47 @@ export default function MaterialsManager({
                 <p className="text-xs uppercase text-text-muted">
                   {m.type}
                   {m.cover_url ? " · has cover" : ""}
+                  {m.type === "video"
+                    ? " · needs global Videos = RELEASE to play"
+                    : ""}
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 items-center">
+              <span
+                className={
+                  (m.availability || "held") === "released"
+                    ? "text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-green-100 text-green-800"
+                    : "text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-100 text-amber-900"
+                }
+              >
+                {(m.availability || "held") === "released" ? "Released" : "On hold"}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  startTransition(async () => {
+                    const next =
+                      (m.availability || "held") === "released" ? "held" : "released";
+                    const res = await setMaterialAvailability({
+                      materialId: m.id,
+                      topicId,
+                      availability: next,
+                    });
+                    if (!res.success) showToast(res.error || "Failed", "error");
+                    else {
+                      showToast(
+                        next === "released" ? "Released to students" : "Put on hold",
+                        "success"
+                      );
+                      router.refresh();
+                    }
+                  });
+                }}
+              >
+                {(m.availability || "held") === "released" ? "Hold" : "Release"}
+              </Button>
               <Button size="sm" variant="outline" onClick={() => openEdit(m)}>
                 Edit
               </Button>

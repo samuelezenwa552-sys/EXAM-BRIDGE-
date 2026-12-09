@@ -9,6 +9,8 @@ export type StudentMaterial = {
   source_type?: string | null;
   order_index: number;
   cover_url?: string | null;
+  /** held | released — server enforces; UI shows Coming Soon / ON HOLD */
+  availability?: "held" | "released" | null;
 };
 
 export async function listMaterialsByTopic(

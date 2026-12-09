@@ -107,8 +107,8 @@ export default async function LandingPage() {
         <div className="grid sm:grid-cols-3 gap-4">
           {[
             {
-              title: "Watch video lessons",
-              body: "Clear topic videos you can replay anytime, at your own pace.",
+              title: "Video lessons coming soon",
+              body: "We are preparing quality video lessons. PDFs, documents, and CBT practice are available now.",
             },
             {
               title: "Read PDF study notes",
@@ -169,7 +169,7 @@ export default async function LandingPage() {
             {[
               { n: "1", t: "Register", d: "Create a free student account in minutes." },
               { n: "2", t: "Subscribe", d: "Activate access with a simple bank transfer." },
-              { n: "3", t: "Learn & Practice", d: "Watch, read, and sit CBT exams with confidence." },
+              { n: "3", t: "Learn & Practice", d: "Read notes, practise CBT, and watch videos as we release them." },
             ].map((s) => (
               <div key={s.n} className="text-center">
                 <div className="w-12 h-12 rounded-full bg-primary text-white font-heading font-bold text-lg flex items-center justify-center mx-auto mb-3">

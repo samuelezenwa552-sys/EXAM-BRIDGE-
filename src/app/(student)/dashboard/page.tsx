@@ -9,6 +9,7 @@ import {
   getCurrentProfile,
   isSubscriptionActive,
 } from "@/lib/data/student/profile";
+import { getVideosGlobal } from "@/lib/data/contentAvailability";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ const quickTiles = [
 export default async function DashboardPage() {
   const profile = await getCurrentProfile();
   const subscribed = isSubscriptionActive(profile);
+  const videosGlobal = await getVideosGlobal();
   const firstName =
     profile?.full_name?.split(" ")[0] ||
     profile?.email?.split("@")[0] ||
@@ -182,6 +184,17 @@ export default async function DashboardPage() {
       <StudentHeader title="Home" userName={profile?.full_name || "Student"} />
       <SubscriptionPrompt show={!subscribed} />
       <div className="px-4 sm:px-6 py-5 max-w-5xl mx-auto space-y-5">
+        {videosGlobal === "hold" && (
+          <div className="rounded-2xl border border-primary/20 bg-primary-light/50 px-4 py-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-primary mb-1">
+              Coming soon
+            </p>
+            <p className="text-sm text-text-secondary leading-relaxed">
+              Video lessons are coming soon. We are preparing quality lessons for you.
+              PDFs, documents, and CBT practice are available now.
+            </p>
+          </div>
+        )}
         {/* Hero */}
         <div className="relative w-full h-[200px] md:h-[280px] rounded-2xl overflow-hidden">
           <Image

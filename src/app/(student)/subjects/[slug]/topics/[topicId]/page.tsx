@@ -10,6 +10,7 @@ import { getTopicById } from "@/lib/data/subjects";
 import { listMaterialsByTopic } from "@/lib/data/student/materials";
 import { getCurrentProfile } from "@/lib/data/student/profile";
 import { getTopicSummaryImageUrl } from "@/lib/actions/student/materials";
+import { getVideosGlobal } from "@/lib/data/contentAvailability";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function TopicDetailPage({ params }: Props) {
   if (!topic) notFound();
   const materials = await listMaterialsByTopic(topicId);
   const profile = await getCurrentProfile();
+  const videosGlobal = await getVideosGlobal();
   const summary = await getTopicSummaryImageUrl(topicId);
   const summaryUrl = "url" in summary ? summary.url : null;
 
@@ -88,7 +90,13 @@ export default async function TopicDetailPage({ params }: Props) {
                 No materials for this topic yet.
               </p>
             ) : (
-              <MaterialsViewer topicId={topicId} materials={materials} subjectTitle={subject.name} topicTitle={topic.title} />
+              <MaterialsViewer
+                topicId={topicId}
+                materials={materials}
+                subjectTitle={subject.name}
+                topicTitle={topic.title}
+                videosGlobal={videosGlobal}
+              />
             )}
           </ContentLock>
         </Section>

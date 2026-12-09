@@ -38,6 +38,7 @@ type Props = {
     telegram_support_url: string;
     payment_mode: string;
     flutterwave_public_key: string;
+    videos_global: string;
     flutterwave_secret_key?: string;
     flutterwave_webhook_secret?: string;
   };

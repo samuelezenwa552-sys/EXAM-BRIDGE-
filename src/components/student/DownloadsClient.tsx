@@ -12,6 +12,7 @@ import {
   getFile,
   type CacheMeta,
 } from "@/lib/offline/cache";
+import { checkMaterialAccess } from "@/lib/actions/student/materials";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 import CoverThumb from "@/components/shared/CoverThumb";
@@ -98,6 +99,16 @@ export default function DownloadsClient() {
 
   async function openItem(row: Row) {
     try {
+      // When online, enforce latest server availability (global video + individual).
+      // When offline, allow previously downloaded files (offline continuity).
+      if (online) {
+        const access = await checkMaterialAccess(row.meta.materialId);
+        if (!access.ok) {
+          showToast(access.error || "This material is not available", "error");
+          return;
+        }
+      }
+
       const file = await getFile(row.key);
       if (!file) {
         showToast("File missing from cache", "error");
@@ -116,14 +127,16 @@ export default function DownloadsClient() {
         setVideoOpen({ url, title: row.meta.title });
         return;
       }
-      // image — in-app overlay
+      if (row.meta.type === "document") {
+        // Office formats need network + in-app embed; blob cannot feed Office Online.
+        showToast(
+          "PowerPoint/Word open from the topic page while online (in-app viewer). Offline copy is saved for when you return.",
+          "error"
+        );
+        return;
+      }
+      // image — in-app overlay via video surface
       const url = URL.createObjectURL(file.blob);
-      setVideoOpen(null);
-      // reuse a simple image fullscreen via videoOpen state pattern — dedicated
-      const imgWin = document.createElement("div");
-      // use videoOpen style for images instead:
-      showToast("Opening image…", "success");
-      // Store as videoOpen-like with image marker via data URL player below
       setPdfOpen(null);
       setVideoOpen({ url, title: row.meta.title });
     } catch {
@@ -166,7 +179,7 @@ export default function DownloadsClient() {
           <div className="text-center py-10 px-4">
             <p className="text-sm text-text-secondary">
               {online
-                ? "No downloads yet. Tap the download button inside a video or PDF to save it here."
+                ? "No downloads yet. Use Save offline inside a video, PDF, or document viewer (stays in the app)."
                 : "You're offline. Download videos, PDFs, and images while online to access them here."}
             </p>
             {online && (

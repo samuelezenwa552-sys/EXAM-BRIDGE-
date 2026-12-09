@@ -15,6 +15,7 @@ const KEYS = [
   "telegram_support_url",
   "payment_mode",
   "flutterwave_public_key",
+  "videos_global",
 ] as const;
 
 // Secrets live in app_secrets (no public read policy) — see lib/data/secrets.ts
@@ -33,6 +34,7 @@ export async function saveSettings(formData: FormData): Promise<SaveSettingsResu
     let value = String(raw).trim();
 
     if (key === "payment_mode") value = value === "flutterwave" ? "flutterwave" : "manual";
+    if (key === "videos_global") value = value === "release" ? "release" : "hold";
     if (key === "telegram_support_url" && value && !/^https?:\/\//i.test(value)) {
       value = `https://${value}`;
     }

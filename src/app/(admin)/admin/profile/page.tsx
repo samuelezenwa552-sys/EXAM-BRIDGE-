@@ -54,6 +54,7 @@ export default async function AdminProfilePage() {
             telegram_support_url: settings.telegram_support_url || "",
             payment_mode: settings.payment_mode || "manual",
             flutterwave_public_key: settings.flutterwave_public_key || "",
+            videos_global: settings.videos_global || "hold",
           }}
         />
       </div>
