@@ -303,3 +303,43 @@ export async function getMaterialCoverUrl(
     };
   }
 }
+
+
+/**
+ * Sign a covers-bucket path (or return absolute URL).
+ * Used by SubjectCard, CoverThumb, VideoPlayerSecure, admin subjects.
+ * Does not gate on material availability — covers are display-only.
+ */
+export async function getCoverSignedUrl(
+  coverPath: string | null | undefined
+): Promise<{ url: string } | { error: string }> {
+  try {
+    if (!coverPath || !String(coverPath).trim()) {
+      return { error: "No cover path" };
+    }
+    const path = String(coverPath).trim();
+    if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("blob:")) {
+      return { url: path };
+    }
+    let objectPath = path;
+    let bucket = "covers";
+    if (objectPath.startsWith("covers/")) {
+      objectPath = objectPath.slice("covers/".length);
+    } else if (objectPath.startsWith("materials/")) {
+      bucket = "materials";
+      objectPath = objectPath.slice("materials/".length);
+    }
+    const admin = createAdminClient();
+    const { data, error } = await admin.storage
+      .from(bucket)
+      .createSignedUrl(objectPath, 60 * 60);
+    if (error || !data?.signedUrl) {
+      return { error: error?.message || "Could not sign cover URL" };
+    }
+    return { url: data.signedUrl };
+  } catch (e) {
+    return {
+      error: e instanceof Error ? e.message : "Failed to load cover",
+    };
+  }
+}
