@@ -343,3 +343,11 @@ export async function completePayout(input: {
   revalidatePath("/admin/referrals/payouts");
   return { success: true as const };
 }
+
+
+/** Form-action wrapper: Next.js form action must return void. */
+export async function saveReferralSettingsForm(
+  formData: FormData
+): Promise<void> {
+  await saveReferralSettings(formData);
+}

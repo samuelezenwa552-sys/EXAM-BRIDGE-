@@ -1,5 +1,5 @@
 import { getReferralSettings } from "@/lib/data/referral/settings";
-import { saveReferralSettings } from "@/lib/actions/referral/admin";
+import { saveReferralSettingsForm } from "@/lib/actions/referral/admin";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 
@@ -10,7 +10,7 @@ export default async function ReferralSettingsPage() {
   return (
     <div className="p-4 md:p-6 max-w-lg space-y-4">
       <h1 className="font-heading text-2xl font-bold">Referral settings</h1>
-      <form action={saveReferralSettings} className="space-y-4 rounded-2xl border border-border bg-surface p-4">
+      <form action={saveReferralSettingsForm} className="space-y-4 rounded-2xl border border-border bg-surface p-4">
         {(
           [
             ["referral_enabled", "Programme enabled", s.enabled],
