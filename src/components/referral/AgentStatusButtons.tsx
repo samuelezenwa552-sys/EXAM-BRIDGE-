@@ -13,7 +13,7 @@ export default function AgentStatusButtons({ userId }: { userId: string }) {
           type="button"
           disabled={pending}
           className="text-[10px] px-1.5 py-0.5 rounded border border-border capitalize"
-          onClick={() => start(() => setAgentStatus(userId, s))}
+          onClick={() => start(() => { void setAgentStatus(userId, s); })}
         >
           {s}
         </button>
