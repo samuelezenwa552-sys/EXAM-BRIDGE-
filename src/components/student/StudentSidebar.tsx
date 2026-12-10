@@ -21,6 +21,7 @@ const mainNav = [
   { href: "/downloads", label: "Downloads" },
   { href: "/progress", label: "Progress" },
   { href: "/results", label: "Results" },
+  { href: "/referrals", label: "Referrals" },
   { href: "/profile", label: "Profile" },
 ];
 

@@ -2,6 +2,13 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  attributeReferralOnSignup,
+  ensureStudentReferralProfile,
+} from "@/lib/actions/referral/core";
+import { generateReferralCode } from "@/lib/data/referral/codes";
+import { getReferralSettings } from "@/lib/data/referral/settings";
 
 export type AuthResult = { error?: string; success?: boolean };
 
@@ -24,8 +31,10 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
     return { error: "Password must be at least 6 characters." };
   }
 
+  const referralCode = String(formData.get("ref") || formData.get("referralCode") || "").trim();
+
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({
+  const { data: signData, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -33,12 +42,102 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
         full_name: fullName,
         phone,
         state_of_origin: stateOfOrigin,
+        account_type: "student",
       },
     },
   });
 
   if (error) return { error: error.message };
+
+  const userId = signData.user?.id;
+  if (userId) {
+    try {
+      await attributeReferralOnSignup(userId, referralCode || null);
+      await ensureStudentReferralProfile(userId);
+    } catch (e) {
+      console.error("post-signup referral", e);
+    }
+  }
   redirect("/dashboard");
+}
+
+export async function signUpAgent(formData: FormData): Promise<AuthResult> {
+  const email = String(formData.get("email") || "").trim();
+  const password = String(formData.get("password") || "");
+  const fullName = String(formData.get("fullName") || "").trim();
+  const phone = String(formData.get("phone") || "").trim();
+  const bankName = String(formData.get("bankName") || "").trim();
+  const accountNumber = String(formData.get("accountNumber") || "").trim();
+  const accountName = String(formData.get("accountName") || "").trim();
+
+  if (!email || !password || !fullName) {
+    return { error: "Name, email and password are required." };
+  }
+  if (!bankName || !accountNumber || !accountName) {
+    return { error: "Bank name, account number and account name are required." };
+  }
+  if (password.length < 6) {
+    return { error: "Password must be at least 6 characters." };
+  }
+
+  const settings = await getReferralSettings();
+  if (!settings.enabled || !settings.agentsEnabled || !settings.agentApplicationsOpen) {
+    return { error: "Independent agent registration is currently closed." };
+  }
+
+  const supabase = await createClient();
+  const { data: signData, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        full_name: fullName,
+        phone,
+        account_type: "agent",
+      },
+    },
+  });
+  if (error) return { error: error.message };
+  const userId = signData.user?.id;
+  if (!userId) return { error: "Registration incomplete. Check your email." };
+
+  let admin;
+  try {
+    admin = createAdminClient();
+  } catch {
+    admin = supabase;
+  }
+
+  // Set role to agent (trigger may have created student profile)
+  await admin.from("profiles").upsert(
+    {
+      id: userId,
+      email,
+      full_name: fullName,
+      phone,
+      role: "agent",
+      status: "inactive",
+    },
+    { onConflict: "id" }
+  );
+
+  let code = generateReferralCode(userId);
+  for (let i = 0; i < 5; i++) {
+    const { error: rpErr } = await admin.from("referral_profiles").insert({
+      user_id: userId,
+      account_type: "agent",
+      status: "pending",
+      referral_code: code,
+      bank_name: bankName,
+      account_number: accountNumber,
+      account_name: accountName,
+    });
+    if (!rpErr) break;
+    code = generateReferralCode(userId + String(i) + Date.now());
+    if (i === 4) return { error: rpErr.message };
+  }
+
+  redirect("/agent/dashboard");
 }
 
 export async function signInStudent(formData: FormData): Promise<AuthResult> {
@@ -62,6 +161,9 @@ export async function signInStudent(formData: FormData): Promise<AuthResult> {
     .eq("id", data.user.id)
     .single();
 
+  if (profile?.role === "agent") {
+    redirect("/agent/dashboard");
+  }
   if (profile?.role !== "student") {
     await supabase.auth.signOut();
     return { error: GENERIC_AUTH_ERROR };

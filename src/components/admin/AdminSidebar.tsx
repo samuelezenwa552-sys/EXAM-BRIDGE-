@@ -27,6 +27,7 @@ const navSections = [
       { href: "/admin/users", label: "Students" },
       { href: "/admin/subscriptions", label: "Subscriptions" },
       { href: "/admin/payments", label: "Payments" },
+      { href: "/admin/referrals", label: "Referrals" },
     ],
   },
   {

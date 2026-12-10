@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Input from "@/components/ui/Input";
 import PasswordInput from "@/components/ui/PasswordInput";
 import Button from "@/components/ui/Button";
@@ -8,6 +9,8 @@ import { signUpStudent } from "@/app/actions/auth";
 import { NIGERIA_STATES } from "@/lib/constants/nigeria-states";
 
 export default function RegisterForm() {
+  const searchParams = useSearchParams();
+  const refCode = searchParams.get("ref") || "";
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -38,6 +41,12 @@ export default function RegisterForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      <input type="hidden" name="ref" value={refCode} />
+      {refCode ? (
+        <p className="text-xs text-primary bg-primary-light/50 rounded-lg px-3 py-2">
+          Referral code applied: <strong>{refCode}</strong>
+        </p>
+      ) : null}
       {error && (
         <div className="p-3 rounded-xl bg-red-50 text-error text-sm">{error}</div>
       )}
@@ -87,5 +96,7 @@ export default function RegisterForm() {
         Create account
       </Button>
     </form>
+    {/* agent path is on register page footer */}
+
   );
 }

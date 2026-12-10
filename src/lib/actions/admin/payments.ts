@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/actions/admin/guard";
+import { creditCommissionForApprovedPayment } from "@/lib/actions/referral/core";
 
 export async function approvePayment(paymentId: string) {
   const auth = await requireAdmin();
@@ -43,7 +44,19 @@ export async function approvePayment(paymentId: string) {
     })
     .eq("id", payment.student_id);
 
+  // Referral: credit one-time commission for first approved subscription payment
+  try {
+    await creditCommissionForApprovedPayment({
+      id: payment.id,
+      student_id: payment.student_id,
+    });
+  } catch (e) {
+    console.error("referral commission", e);
+  }
+
   revalidatePath("/admin/payments");
+  revalidatePath("/admin/referrals");
+  revalidatePath("/referrals");
   revalidatePath("/admin/subscriptions");
   revalidatePath("/admin/users");
   revalidatePath("/admin/dashboard");

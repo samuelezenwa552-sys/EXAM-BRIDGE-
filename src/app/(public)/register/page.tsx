@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Logo from "@/components/brand/Logo";
+import { Suspense } from "react";
 import RegisterForm from "@/components/student/RegisterForm";
 import { pageMeta } from "@/lib/seo";
 
@@ -24,9 +25,9 @@ export default function RegisterPage() {
             Free to start — subscribe when you are ready
           </p>
         </div>
-        <RegisterForm />
+        <Suspense fallback={null}><RegisterForm /></Suspense>
         <p className="text-center text-sm text-text-muted">
-          Already have an account?{" "}
+          Want to earn as an agent? <a href="/register/agent" className="text-primary font-medium">Apply here</a>. Already have an account?{" "}
           <Link href="/login" className="text-primary font-semibold hover:underline">
             Log in
           </Link>

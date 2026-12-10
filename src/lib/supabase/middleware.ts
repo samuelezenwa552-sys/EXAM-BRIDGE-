@@ -104,6 +104,27 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
+  // --- Agent routes ---
+  if (path.startsWith("/agent")) {
+    if (!user) {
+      const u = request.nextUrl.clone();
+      u.pathname = "/login";
+      return NextResponse.redirect(u);
+    }
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+    if (profile?.role !== "agent") {
+      const u = request.nextUrl.clone();
+      u.pathname = profile?.role === "admin" ? "/admin/dashboard" : "/dashboard";
+      return NextResponse.redirect(u);
+    }
+    return supabaseResponse;
+  }
+
+
   // --- Student / public ---
   // Set eb_visited on first non-admin visit (readable by JS: httpOnly false)
   if (!visited && !isAdminRoute) {
@@ -141,7 +162,11 @@ export async function updateSession(request: NextRequest) {
       .single();
     const u = request.nextUrl.clone();
     u.pathname =
-      profile?.role === "admin" ? "/admin/dashboard" : "/dashboard";
+      profile?.role === "admin"
+        ? "/admin/dashboard"
+        : profile?.role === "agent"
+          ? "/agent/dashboard"
+          : "/dashboard";
     return NextResponse.redirect(u);
   }
 
@@ -162,6 +187,7 @@ export async function updateSession(request: NextRequest) {
     "/notifications",
     "/profile",
     "/settings",
+    "/referrals",
   ];
   // Subject detail requires login (guest uses modal on list)
   const needsAuth =
@@ -173,6 +199,25 @@ export async function updateSession(request: NextRequest) {
     u.pathname = "/login";
     u.searchParams.set("next", path);
     return NextResponse.redirect(u);
+  }
+
+  // Agents cannot access student learning routes
+  if (user && needsAuth) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+    if (profile?.role === "agent") {
+      const u = request.nextUrl.clone();
+      u.pathname = "/agent/dashboard";
+      return NextResponse.redirect(u);
+    }
+  }
+
+  // Logged-in agent hitting login → agent dashboard
+  if (user && (path === "/login" || path === "/register" || path === "/")) {
+    // already handled above for generic redirect; ensure agent path
   }
 
   return supabaseResponse;
