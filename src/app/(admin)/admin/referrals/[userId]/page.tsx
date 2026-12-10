@@ -1,5 +1,5 @@
 import { getReferrerAdminDetail } from "@/lib/data/referral/admin";
-import { formatNaira } from "@/lib/data/referral/settings";
+import { formatNaira } from "@/lib/data/referral/money";
 import PayoutPanel from "@/components/referral/PayoutPanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";

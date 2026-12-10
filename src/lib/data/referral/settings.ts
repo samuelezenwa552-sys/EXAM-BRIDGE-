@@ -1,3 +1,4 @@
+export { nairaToKobo, koboToNaira, formatNaira } from "./money";
 import { createClient } from "@/lib/supabase/server";
 
 export type ReferralSettings = {
@@ -85,17 +86,5 @@ export async function getReferralSettings(): Promise<ReferralSettings> {
   }
 }
 
-export function nairaToKobo(naira: number): number {
-  return Math.round(naira * 100);
-}
 
-export function koboToNaira(kobo: number): number {
-  return Math.round(kobo) / 100;
-}
 
-export function formatNaira(kobo: number): string {
-  return `₦${koboToNaira(kobo).toLocaleString("en-NG", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  })}`;
-}

@@ -5,7 +5,7 @@ import {
   requestWithdrawal,
   updateMyBankDetails,
 } from "@/lib/actions/referral/core";
-import { formatNaira } from "@/lib/data/referral/settings";
+import { formatNaira } from "@/lib/data/referral/money";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 

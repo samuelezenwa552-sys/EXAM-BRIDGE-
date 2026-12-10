@@ -1,5 +1,5 @@
 import { listPayouts } from "@/lib/data/referral/admin";
-import { formatNaira } from "@/lib/data/referral/settings";
+import { formatNaira } from "@/lib/data/referral/money";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";

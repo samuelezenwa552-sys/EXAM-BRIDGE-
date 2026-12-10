@@ -3,7 +3,7 @@ import {
   listReferralProfiles,
   referralAdminStats,
 } from "@/lib/data/referral/admin";
-import { formatNaira } from "@/lib/data/referral/settings";
+import { formatNaira } from "@/lib/data/referral/money";
 import { setAgentStatus } from "@/lib/actions/referral/admin";
 import AgentStatusButtons from "@/components/referral/AgentStatusButtons";
 

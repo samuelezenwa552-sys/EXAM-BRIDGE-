@@ -96,7 +96,6 @@ export default function RegisterForm() {
         Create account
       </Button>
     </form>
-    {/* agent path is on register page footer */}
-
   );
 }
+

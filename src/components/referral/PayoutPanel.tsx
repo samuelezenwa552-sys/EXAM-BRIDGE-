@@ -7,7 +7,7 @@ import {
   getPayoutReceiptUploadUrl,
   cancelPayout,
 } from "@/lib/actions/referral/admin";
-import { formatNaira } from "@/lib/data/referral/settings";
+import { formatNaira } from "@/lib/data/referral/money";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 
