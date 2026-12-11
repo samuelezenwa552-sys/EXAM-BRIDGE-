@@ -35,7 +35,7 @@ export default async function DashboardPage() {
   let attempts = 0;
   let daysLeft: number | null = null;
   let daily: { day: string; count: number }[] = [];
-  let recentSubjects: {
+  const recentSubjects: {
     id: string;
     name: string;
     slug: string;

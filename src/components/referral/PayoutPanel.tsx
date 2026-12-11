@@ -83,7 +83,7 @@ export default function PayoutPanel({
                     recipientUserId: userId,
                     commissionIds: selected,
                   });
-                  if ("error" in r && r.error) setMsg(r.error);
+                  if ("error" in r && r.error) setMsg(r.error ?? "Could not prepare payout");
                   else if ("payout" in r && r.payout) {
                     setPayoutId(r.payout.id);
                     setReference(r.payout.reference);
@@ -121,7 +121,7 @@ export default function PayoutPanel({
                       file.type
                     );
                     if ("error" in meta) {
-                      setMsg(meta.error);
+                      setMsg(meta.error ?? "Could not create receipt upload URL");
                       setUploading(false);
                       return;
                     }
@@ -152,7 +152,7 @@ export default function PayoutPanel({
                         receiptPath: receiptPath!,
                         transactionRef: txRef,
                       });
-                      setMsg(r.error || "Payout completed");
+                      setMsg(r.error ? r.error : "Payout completed");
                       if (!r.error) {
                         setPayoutId(null);
                         window.location.reload();

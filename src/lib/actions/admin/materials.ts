@@ -254,7 +254,7 @@ export async function createMaterial(formData: FormData) {
   const topic_id = String(formData.get("topic_id") || "");
   const type = String(formData.get("type") || "") as "video" | "pdf" | "image";
   const title = String(formData.get("title") || "").trim();
-  let source = String(formData.get("source") || "").trim();
+  const source = String(formData.get("source") || "").trim();
   let source_type = String(formData.get("source_type") || "supabase");
 
   if (!topic_id || !title || !type) {

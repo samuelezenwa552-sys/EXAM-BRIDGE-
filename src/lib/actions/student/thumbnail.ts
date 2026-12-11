@@ -1,3 +1,4 @@
+
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -75,7 +76,7 @@ export async function saveSubjectThumbnail(
     return { success: false, error: "Thumbnail must be under 2 MB." };
   }
 
-  let ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+  const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
 
   await clearExisting();
 
