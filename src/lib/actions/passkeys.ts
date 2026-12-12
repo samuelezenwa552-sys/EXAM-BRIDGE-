@@ -104,7 +104,7 @@ export async function startPasskeyRegistration(): Promise<
     userName: user.email,
     userDisplayName:
       (user.user_metadata?.full_name as string | undefined) || user.email,
-    userID: new TextEncoder().encode(user.id),
+    userID: Uint8Array.from(new TextEncoder().encode(user.id)),
     attestationType: "none",
     excludeCredentials: (existing || []).map((row: { credential_id: string }) => ({
       id: row.credential_id,

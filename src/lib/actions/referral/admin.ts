@@ -78,6 +78,10 @@ export async function saveReferralSettings(formData: FormData) {
       "referral_bulk_payouts_enabled",
       formData.get("referral_bulk_payouts_enabled") === "on" ? "true" : "false",
     ],
+    [
+      "referral_repeat_subscription_commission_enabled",
+      formData.get("referral_repeat_subscription_commission_enabled") === "on" ? "true" : "false",
+    ],
   ];
 
   for (const [key, value] of pairs) {
@@ -127,10 +131,6 @@ export async function setAgentStatus(
   return { success: true as const };
 }
 
-function payoutRef() {
-  const n = Date.now().toString().slice(-6);
-  return `PAY-${n}`;
-}
 
 /** Prepare a payout: reserve selected unpaid commissions. */
 export async function preparePayout(input: {
@@ -143,61 +143,23 @@ export async function preparePayout(input: {
   if (!admin) return { error: "Admin client unavailable" };
   if (!input.commissionIds.length) return { error: "Select at least one commission" };
 
-  const { data: commissions, error: cErr } = await admin
-    .from("referral_commissions")
-    .select("*")
-    .in("id", input.commissionIds)
-    .eq("referrer_user_id", input.recipientUserId)
-    .eq("status", "unpaid");
-  if (cErr) return { error: cErr.message };
-  if (!commissions?.length) return { error: "No eligible unpaid commissions" };
-
-  const { data: refProf } = await admin
-    .from("referral_profiles")
-    .select("*")
-    .eq("user_id", input.recipientUserId)
-    .single();
-  if (!refProf) return { error: "Recipient referral profile not found" };
-  if (!refProf.bank_name || !refProf.account_number || !refProf.account_name) {
-    return { error: "Recipient has not provided complete bank details" };
-  }
-
-  const amount = commissions.reduce((s, c) => s + Number(c.amount_kobo), 0);
-  const reference = payoutRef();
-
-  const { data: payout, error: pErr } = await admin
-    .from("referral_payouts")
-    .insert({
-      reference,
-      recipient_user_id: input.recipientUserId,
-      amount_kobo: amount,
-      commission_count: commissions.length,
-      status: "awaiting_transfer",
-      bank_name: refProf.bank_name,
-      account_number: refProf.account_number,
-      account_name: refProf.account_name,
-      created_by: auth.userId,
-    })
-    .select("*")
-    .single();
-  if (pErr || !payout) return { error: pErr?.message || "Failed to create payout" };
-
-  for (const c of commissions) {
-    await admin.from("referral_payout_items").insert({
-      payout_id: payout.id,
-      commission_id: c.id,
-      amount_kobo: c.amount_kobo,
-    });
-    await admin
-      .from("referral_commissions")
-      .update({ status: "reserved", payout_id: payout.id })
-      .eq("id", c.id)
-      .eq("status", "unpaid");
-  }
+  const { data: prepared, error: pErr } = await admin.rpc("referral_prepare_payout", {
+    p_recipient_user_id: input.recipientUserId,
+    p_commission_ids: input.commissionIds,
+  });
+  if (pErr) return { error: pErr.message };
+  const row = Array.isArray(prepared) ? prepared[0] : prepared;
+  if (!row?.payout_id) return { error: "Could not prepare payout" };
+  const payout = {
+    id: row.payout_id as string,
+    reference: row.payout_reference as string,
+    amount_kobo: Number(row.payout_amount_kobo),
+    commission_count: Number(row.payout_commission_count),
+  };
 
   await audit(admin, auth.userId!, "payout_prepared", "referral_payout", payout.id, {
-    amount_kobo: amount,
-    count: commissions.length,
+    amount_kobo: payout.amount_kobo,
+    count: payout.commission_count,
   });
   revalidatePath("/admin/referrals");
   return { success: true as const, payout };
@@ -270,61 +232,18 @@ export async function completePayout(input: {
   if (!input.receiptPath?.trim()) return { error: "Receipt is required" };
   if (!input.transactionRef?.trim()) return { error: "Transaction reference is required" };
 
-  const { data: payout } = await admin
-    .from("referral_payouts")
-    .select("*")
-    .eq("id", input.payoutId)
-    .single();
-  if (!payout) return { error: "Payout not found" };
-  if (payout.status === "paid") return { error: "Already paid" };
-  if (payout.status === "cancelled") return { error: "Payout was cancelled" };
-
-  const now = new Date().toISOString();
-  const { error: uErr } = await admin
-    .from("referral_payouts")
-    .update({
-      status: "paid",
-      receipt_path: input.receiptPath,
-      transaction_ref: input.transactionRef.trim(),
-      completed_by: auth.userId,
-      completed_at: now,
-    })
-    .eq("id", input.payoutId)
-    .neq("status", "paid");
-  if (uErr) return { error: uErr.message };
-
-  await admin
-    .from("referral_commissions")
-    .update({ status: "paid", paid_at: now })
-    .eq("payout_id", input.payoutId)
-    .in("status", ["reserved", "unpaid"]);
-
-  // Atomic paid total (RPC defined in SETUP_REFERRAL_COMPLETE.sql)
-  const amountKobo = Number(payout.amount_kobo) || 0;
-  const { error: rpcErr } = await admin.rpc("referral_increment_total_paid", {
-    p_user_id: payout.recipient_user_id,
-    p_amount_kobo: amountKobo,
+  const { error } = await admin.rpc("referral_complete_payout", {
+    p_payout_id: input.payoutId,
+    p_receipt_path: input.receiptPath,
+    p_transaction_ref: input.transactionRef.trim(),
   });
-  if (rpcErr) {
-    console.error("referral_increment_total_paid", rpcErr.message);
-  }
+  if (error) return { error: error.message };
 
-  await admin.from("notifications").insert({
-    student_id: payout.recipient_user_id,
-    title: "Referral Commission Paid!",
-    body: `ExamBridge recorded a commission payment of ₦${(
-      amountKobo / 100
-    ).toLocaleString()} into your registered bank account. Payout reference: ${
-      payout.reference || payout.id
-    }.`,
-    read: false,
-  });
-
-  await audit(admin, auth.userId!, "payout_completed", "referral_payout", input.payoutId, {
-    amount_kobo: payout.amount_kobo,
-  });
   revalidatePath("/admin/referrals");
   revalidatePath("/admin/referrals/payouts");
+  revalidatePath("/agent/dashboard");
+  revalidatePath("/agent/earnings");
+  revalidatePath("/agent/receipts");
   return { success: true as const };
 }
 

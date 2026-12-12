@@ -9,7 +9,8 @@ export default async function ReferralSettingsPage() {
   const s = await getReferralSettings();
   return (
     <div className="p-4 md:p-6 max-w-lg space-y-4">
-      <h1 className="font-heading text-2xl font-bold">Referral settings</h1>
+      <h1 className="font-heading text-2xl font-bold">Referrer Management Settings</h1>
+      <p className="text-sm text-text-secondary">Agents earn on a student’s first admin-approved subscription by default. Enable the repeat option only when you want renewals to earn commission too.</p>
       <form action={saveReferralSettingsForm} className="space-y-4 rounded-2xl border border-border bg-surface p-4">
         {(
           [
@@ -40,6 +41,11 @@ export default async function ReferralSettingsPage() {
               "referral_bulk_payouts_enabled",
               "Bulk payouts enabled",
               s.bulkPayoutsEnabled,
+            ],
+            [
+              "referral_repeat_subscription_commission_enabled",
+              "Pay commission on subsequent subscriptions (OFF by default)",
+              s.repeatSubscriptionCommissionEnabled,
             ],
           ] as const
         ).map(([name, label, checked]) => (

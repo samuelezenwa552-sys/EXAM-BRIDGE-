@@ -113,7 +113,9 @@ export async function getMyReferralDashboard() {
     withdrawals: withdrawals || [],
     stats: {
       totalReferred: (referrals || []).length,
-      successful: (commissions || []).length,
+      successful: new Set((commissions || []).map((c) => c.referred_user_id)).size,
+      paidStudents: new Set((commissions || []).filter((c) => c.status === "paid").map((c) => c.referred_user_id)).size,
+      awaitingPaymentStudents: new Set((commissions || []).filter((c) => c.status === "unpaid" || c.status === "reserved").map((c) => c.referred_user_id)).size,
       pendingSubs: (referrals || []).filter((r) => r.status === "registered").length,
       unpaidKobo,
       paidKobo,
@@ -292,7 +294,7 @@ export async function attributeReferralOnSignup(
 
 /**
  * Credit commission after first approved subscription payment.
- * Idempotent via unique(payment_id) and unique(referred_user_id).
+ * Idempotent per payment. Repeat subscription commission is admin-controlled and OFF by default.
  */
 export async function creditCommissionForApprovedPayment(payment: {
   id: string;
@@ -306,6 +308,19 @@ export async function creditCommissionForApprovedPayment(payment: {
 
   const amountKobo = nairaToKobo(settings.commissionNaira);
   if (amountKobo <= 0) return { credited: false, reason: "zero_amount" };
+
+  // By default, only the first confirmed subscription payment earns commission.
+  // Renewals are ignored unless the admin explicitly enables repeat commissions.
+  const { data: previousCommission } = await admin
+    .from("referral_commissions")
+    .select("id")
+    .eq("referred_user_id", payment.student_id)
+    .limit(1)
+    .maybeSingle();
+  const isFirstSubscription = !previousCommission;
+  if (!isFirstSubscription && !settings.repeatSubscriptionCommissionEnabled) {
+    return { credited: false, reason: "first_subscription_only" };
+  }
 
   const { data: referral } = await admin
     .from("referrals")
@@ -332,6 +347,7 @@ export async function creditCommissionForApprovedPayment(payment: {
       referred_user_id: payment.student_id,
       payment_id: payment.id,
       referral_id: referral.id,
+      is_first_subscription: isFirstSubscription,
       amount_kobo: amountKobo,
       status: "unpaid",
     })

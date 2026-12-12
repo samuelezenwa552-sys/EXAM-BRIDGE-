@@ -3,16 +3,18 @@ import {
   listReferralProfiles,
   referralAdminStats,
 } from "@/lib/data/referral/admin";
-import { formatNaira } from "@/lib/data/referral/money";
-import { setAgentStatus } from "@/lib/actions/referral/admin";
 import AgentStatusButtons from "@/components/referral/AgentStatusButtons";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminReferralsPage() {
+export default async function AdminReferralsPage({
+  searchParams,
+}: { searchParams: Promise<{ status?: string }> }) {
+  const params = await searchParams;
+  const activeStatus = params.status || "";
   const [stats, profiles] = await Promise.all([
     referralAdminStats(),
-    listReferralProfiles(),
+    listReferralProfiles({ accountType: "agent", status: activeStatus || undefined }),
   ]);
 
   return (
@@ -20,10 +22,10 @@ export default async function AdminReferralsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold text-text-primary">
-            Referrals
+            Referrer Management
           </h1>
           <p className="text-sm text-text-secondary">
-            Manage student referrers, agents, commissions and payouts
+            Review agent applications, manage agent accounts and pay eligible first-subscription commissions
           </p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
@@ -44,21 +46,25 @@ export default async function AdminReferralsPage() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: "Profiles", value: stats.profiles },
-          { label: "Pending agents", value: stats.pendingAgents },
-          { label: "Unpaid", value: formatNaira(stats.unpaidKobo) },
-          { label: "Paid out", value: formatNaira(stats.paidKobo) },
-        ].map((s) => (
-          <div
-            key={s.label}
-            className="rounded-xl border border-border bg-surface p-3"
-          >
-            <p className="text-[11px] text-text-muted uppercase">{s.label}</p>
-            <p className="font-heading font-bold text-lg">{s.value}</p>
-          </div>
+          { label: "All agents", value: stats.agentProfiles, status: "" },
+          { label: "Pending applications", value: stats.pendingAgents, status: "pending" },
+          { label: "Active agents", value: stats.activeAgents, status: "active" },
+          { label: "Suspended agents", value: stats.suspendedAgents, status: "suspended" },
+        ].map((item) => (
+          <Link key={item.label} href={item.status ? `/admin/referrals?status=${item.status}` : "/admin/referrals"}
+            className={`rounded-xl border bg-surface p-3 hover:border-primary transition ${activeStatus === item.status ? "border-primary" : "border-border"}`}>
+            <p className="text-[11px] text-text-muted uppercase">{item.label}</p>
+            <p className="font-heading font-bold text-lg">{item.value}</p>
+          </Link>
         ))}
       </div>
 
+      <div className="flex flex-wrap gap-2 text-xs">
+        {[ ["", "All"], ["pending", "Pending"], ["active", "Approved / Active"], ["rejected", "Rejected"], ["suspended", "Suspended"] ].map(([value, label]) => (
+          <Link key={value} href={value ? `/admin/referrals?status=${value}` : "/admin/referrals"}
+            className={`rounded-full border px-3 py-2 ${activeStatus === value ? "border-primary bg-primary-light text-primary" : "border-border bg-surface"}`}>{label}</Link>
+        ))}
+      </div>
       <div className="rounded-2xl border border-border bg-surface overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -109,8 +115,7 @@ export default async function AdminReferralsPage() {
           </table>
           {profiles.length === 0 && (
             <p className="p-6 text-sm text-text-muted">
-              No referral profiles yet. They appear when students open Referrals
-              or agents register.
+              No agents found in this status. Pending applications and active agents appear here.
             </p>
           )}
         </div>

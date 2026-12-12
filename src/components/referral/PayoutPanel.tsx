@@ -15,6 +15,7 @@ type Unpaid = {
   id: string;
   amount_kobo: number;
   referred_user_id: string;
+  student_label?: string;
   created_at: string;
 };
 
@@ -50,11 +51,13 @@ export default function PayoutPanel({
 
   return (
     <div className="rounded-xl border border-primary/30 bg-primary-light/30 p-4 space-y-4">
-      <h2 className="font-heading font-bold text-primary">Make payout</h2>
+      <h2 className="font-heading font-bold text-primary">Pay agent commission</h2>
+      <p className="text-xs text-text-secondary">Select the students whose first subscription payment was confirmed. Registration alone and unconfirmed payments are not eligible. Already paid or reserved commissions cannot be selected.</p>
       {unpaid.length === 0 ? (
         <p className="text-sm text-text-muted">No unpaid commissions.</p>
       ) : (
         <>
+          <div className="flex justify-end"><button type="button" className="text-xs text-primary underline" onClick={() => setSelected(selected.length === unpaid.length ? [] : unpaid.map((u) => u.id))}>{selected.length === unpaid.length ? "Clear selection" : "Select all eligible students"}</button></div>
           <ul className="space-y-2 max-h-48 overflow-auto">
             {unpaid.map((u) => (
               <li key={u.id} className="flex items-center gap-2 text-sm">
@@ -64,7 +67,7 @@ export default function PayoutPanel({
                   onChange={() => toggle(u.id)}
                 />
                 <span className="flex-1 truncate text-text-secondary">
-                  {u.referred_user_id.slice(0, 8)}…
+                  {u.student_label || `${u.referred_user_id.slice(0, 8)}…`}
                 </span>
                 <span className="font-medium">{formatNaira(u.amount_kobo)}</span>
               </li>

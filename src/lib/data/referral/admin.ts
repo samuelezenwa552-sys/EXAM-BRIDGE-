@@ -43,8 +43,13 @@ export async function getReferrerAdminDetail(userId: string) {
     .order("created_at", { ascending: false });
   const { data: referrals } = await admin
     .from("referrals")
-    .select("*")
+    .select("*, student:referred_user_id(full_name, email, phone)")
     .eq("referrer_user_id", userId)
+    .order("created_at", { ascending: false });
+  const { data: bankRequests } = await admin
+    .from("referral_bank_change_requests")
+    .select("*")
+    .eq("user_id", userId)
     .order("created_at", { ascending: false });
   const { data: payouts } = await admin
     .from("referral_payouts")
@@ -57,6 +62,7 @@ export async function getReferrerAdminDetail(userId: string) {
     commissions: commissions || [],
     referrals: referrals || [],
     payouts: payouts || [],
+    bankRequests: bankRequests || [],
     unpaid,
   };
 }
@@ -73,7 +79,7 @@ export async function listPayouts() {
 
 export async function referralAdminStats() {
   const admin = client() || (await createClient());
-  const [profiles, commissions, payouts, pendingAgents] = await Promise.all([
+  const [profiles, commissions, payouts, pendingAgents, activeAgents, suspendedAgents, agentProfiles] = await Promise.all([
     admin.from("referral_profiles").select("user_id", { count: "exact", head: true }),
     admin.from("referral_commissions").select("amount_kobo, status"),
     admin.from("referral_payouts").select("amount_kobo, status"),
@@ -82,6 +88,9 @@ export async function referralAdminStats() {
       .select("user_id", { count: "exact", head: true })
       .eq("account_type", "agent")
       .eq("status", "pending"),
+    admin.from("referral_profiles").select("user_id", { count: "exact", head: true }).eq("account_type", "agent").eq("status", "active"),
+    admin.from("referral_profiles").select("user_id", { count: "exact", head: true }).eq("account_type", "agent").eq("status", "suspended"),
+    admin.from("referral_profiles").select("user_id", { count: "exact", head: true }).eq("account_type", "agent"),
   ]);
   const allC = commissions.data || [];
   const unpaid = allC
@@ -92,7 +101,10 @@ export async function referralAdminStats() {
     .reduce((s, c) => s + Number(c.amount_kobo), 0);
   return {
     profiles: profiles.count || 0,
+    agentProfiles: agentProfiles.count || 0,
     pendingAgents: pendingAgents.count || 0,
+    activeAgents: activeAgents.count || 0,
+    suspendedAgents: suspendedAgents.count || 0,
     unpaidKobo: unpaid,
     paidKobo: paid,
     commissions: allC.length,

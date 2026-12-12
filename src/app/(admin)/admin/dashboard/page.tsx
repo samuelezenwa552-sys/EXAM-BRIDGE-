@@ -14,9 +14,12 @@ export default async function AdminDashboardPage() {
   let recentSubjects: { id: string; name: string; created_at: string }[] = [];
   let recentNotifs: { id: string; title: string; created_at: string }[] = [];
   let pendingHint: string | null = null;
+  let pendingAgentApplications = 0;
 
   try {
     const supabase = await createClient();
+    const { count: pendingAgents } = await supabase.from("referral_profiles").select("user_id", { count: "exact", head: true }).eq("account_type", "agent").eq("status", "pending");
+    pendingAgentApplications = pendingAgents || 0;
     const { data: subs } = await supabase
       .from("subjects")
       .select("id, name, created_at")
@@ -89,6 +92,13 @@ export default async function AdminDashboardPage() {
             </div>
           ))}
         </div>
+
+        <Link href="/admin/referrals?status=pending" className="block rounded-2xl border border-border bg-surface p-4 hover:border-primary transition">
+          <div className="flex items-center justify-between gap-3">
+            <div><p className="text-xs text-text-muted">Agent applications</p><p className="font-heading text-2xl font-bold">{pendingAgentApplications}</p><p className="text-xs text-text-secondary">Pending applications awaiting your review</p></div>
+            <span className="rounded-lg bg-primary-light px-3 py-2 text-sm font-semibold text-primary">Review agents →</span>
+          </div>
+        </Link>
 
         <Card className="flex flex-col sm:flex-row items-center gap-6 p-5">
           <div className="relative w-28 h-28 shrink-0">
