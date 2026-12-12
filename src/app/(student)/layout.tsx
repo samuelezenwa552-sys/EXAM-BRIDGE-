@@ -18,12 +18,18 @@ export default async function StudentLayout({
 
   const brief = await getCurrentProfileBrief();
   const subscribed = isSubscriptionActive(profile);
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: agentMembership } = user ? await supabase.from("referral_profiles").select("status,account_type").eq("user_id", user.id).maybeSingle() : { data: null };
+  const agentStatus = agentMembership?.account_type === "agent" ? agentMembership.status : null;
 
   return (
     <StudentMenuProvider
       userName={brief.fullName}
       avatarUrl={brief.avatarUrl}
       isSubscribed={subscribed}
+      agentStatus={agentStatus}
     >
       <OfflineBanner />
       {children}

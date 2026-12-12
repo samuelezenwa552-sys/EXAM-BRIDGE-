@@ -12,6 +12,7 @@ function client() {
 export async function listReferralProfiles(filter?: {
   accountType?: string;
   status?: string;
+  state?: string;
 }) {
   const admin = client() || (await createClient());
   let q = admin
@@ -23,6 +24,7 @@ export async function listReferralProfiles(filter?: {
     .limit(200);
   if (filter?.accountType) q = q.eq("account_type", filter.accountType);
   if (filter?.status) q = q.eq("status", filter.status);
+  if (filter?.state) q = q.eq("state", filter.state);
   const { data } = await q;
   return data || [];
 }
@@ -72,12 +74,12 @@ export async function listPayouts() {
 export async function referralAdminStats() {
   const admin = client() || (await createClient());
   const [profiles, commissions, payouts, pendingAgents] = await Promise.all([
-    admin.from("referral_profiles").select("id", { count: "exact", head: true }),
+    admin.from("referral_profiles").select("user_id", { count: "exact", head: true }),
     admin.from("referral_commissions").select("amount_kobo, status"),
     admin.from("referral_payouts").select("amount_kobo, status"),
     admin
       .from("referral_profiles")
-      .select("id", { count: "exact", head: true })
+      .select("user_id", { count: "exact", head: true })
       .eq("account_type", "agent")
       .eq("status", "pending"),
   ]);

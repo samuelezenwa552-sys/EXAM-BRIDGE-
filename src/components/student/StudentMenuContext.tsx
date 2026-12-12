@@ -30,11 +30,13 @@ export function StudentMenuProvider({
   userName = "Student",
   avatarUrl = null,
   isSubscribed = false,
+  agentStatus = null,
 }: {
   children: ReactNode;
   userName?: string;
   avatarUrl?: string | null;
   isSubscribed?: boolean;
+  agentStatus?: string | null;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const brief: UserBrief = { fullName: userName, avatarUrl };
@@ -50,6 +52,7 @@ export function StudentMenuProvider({
             userName={userName}
             avatarUrl={avatarUrl}
             isSubscribed={isSubscribed}
+            agentStatus={agentStatus}
           />
           <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
             <main className="flex-1">{children}</main>

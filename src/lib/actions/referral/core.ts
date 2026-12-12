@@ -213,14 +213,47 @@ export async function requestWithdrawal(note?: string) {
     return { error: "Only approved active agents/referrers can request withdrawals" };
   }
 
-  const { error } = await supabase.from("referral_withdrawal_requests").insert({
-    user_id: user.id,
-    amount_kobo: dash.stats.unpaidKobo,
-    status: "requested",
-    note: note || null,
-  });
+  const { error } = await supabase.rpc("request_agent_withdrawal", { p_note: note || null });
   if (error) return { error: error.message };
   return { success: true as const };
+}
+
+
+export async function submitAgentBankChange(input: {bankName:string; accountNumber:string; accountName:string; reason?:string}) {
+  const supabase=await createClient();
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user) return {error:"Not signed in"};
+  const bankName=input.bankName.trim(), accountName=input.accountName.trim(), accountNumber=input.accountNumber.trim();
+  if(!bankName||!accountName||!/^\d{10}$/.test(accountNumber)) return {error:"Enter a bank name, account name and valid 10-digit Nigerian account number."};
+  const admin=adminOrUser();
+  if(!admin) return {error:"Server configuration unavailable."};
+  const {data:agent}=await admin.from("referral_profiles").select("status,account_type").eq("user_id",user.id).maybeSingle();
+  if(!agent||agent.account_type!=="agent"||agent.status!=="active") return {error:"Only approved active agents can change bank details."};
+  const {data:pending}=await admin.from("referral_bank_change_requests").select("id").eq("user_id",user.id).eq("status","pending").maybeSingle();
+  if(pending) return {error:"You already have a pending bank-change request."};
+  const {error}=await admin.from("referral_bank_change_requests").insert({user_id:user.id,proposed_bank_name:bankName,proposed_account_number:accountNumber,proposed_account_name:accountName,reason:input.reason?.trim()||null,status:"pending"});
+  return error?{error:error.message}:{success:true as const};
+}
+
+
+export async function updateAgentPhone(phoneInput:string) {
+  const phone=phoneInput.trim();
+  if(!/^\+?[0-9][0-9\s\-()]{7,18}$/.test(phone)) return {error:"Enter a valid phone number."};
+  const supabase=await createClient();
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user) return {error:"Not signed in"};
+  const {error}=await supabase.from("profiles").update({phone}).eq("id",user.id);
+  if(error) return {error:error.message};
+  await supabase.auth.updateUser({data:{phone}});
+  return {success:true as const};
+}
+
+export async function markAgentNotificationRead(id:string) {
+  const supabase=await createClient();
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user) return {error:"Not signed in"};
+  const {error}=await supabase.from("notifications").update({read:true}).eq("id",id).eq("student_id",user.id);
+  return error?{error:error.message}:{success:true as const};
 }
 
 /**

@@ -12,6 +12,7 @@ interface StudentSidebarProps {
   userName?: string;
   avatarUrl?: string | null;
   isSubscribed?: boolean;
+  agentStatus?: string | null;
 }
 
 const mainNav = [
@@ -21,7 +22,7 @@ const mainNav = [
   { href: "/downloads", label: "Downloads" },
   { href: "/progress", label: "Progress" },
   { href: "/results", label: "Results" },
-  { href: "/referrals", label: "Referrals" },
+  { href: "/referrals", label: "Become an Agent" },
   { href: "/profile", label: "Profile" },
 ];
 
@@ -35,6 +36,7 @@ export default function StudentSidebar({
   userName = "Student",
   avatarUrl = null,
   isSubscribed = false,
+  agentStatus = null,
 }: StudentSidebarProps) {
   const pathname = usePathname();
   const isActive = (href: string) =>
@@ -112,6 +114,7 @@ export default function StudentSidebar({
               {item.label}
             </Link>
           ))}
+          {agentStatus && <Link href="/agent/dashboard" onClick={onClose} className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-semibold text-primary hover:bg-primary-light">Agent Dashboard {agentStatus === "pending" ? "· Pending" : ""}</Link>}
           <div className="pt-3 mt-2 border-t border-border space-y-1">
             {(isSubscribed ? secondaryNavBase : [...secondaryNavBase, { href: "/subscribe", label: "Subscribe" }]).map((item) => (
               <Link

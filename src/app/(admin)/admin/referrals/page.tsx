@@ -65,6 +65,7 @@ export default async function AdminReferralsPage() {
             <thead className="bg-page text-left text-text-muted">
               <tr>
                 <th className="p-3">Name</th>
+                <th className="p-3">State</th>
                 <th className="p-3">Type</th>
                 <th className="p-3">Status</th>
                 <th className="p-3">Code</th>
@@ -77,13 +78,14 @@ export default async function AdminReferralsPage() {
                   | { full_name?: string; email?: string }
                   | null;
                 return (
-                  <tr key={String(p.id)} className="border-t border-border">
+                  <tr key={String(p.user_id)} className="border-t border-border">
                     <td className="p-3">
                       <p className="font-medium">
                         {prof?.full_name || "—"}
                       </p>
                       <p className="text-xs text-text-muted">{prof?.email}</p>
                     </td>
+                    <td className="p-3">{String(p.state || "—")}</td>
                     <td className="p-3 capitalize">{String(p.account_type)}</td>
                     <td className="p-3 capitalize">{String(p.status)}</td>
                     <td className="p-3 font-mono text-xs">

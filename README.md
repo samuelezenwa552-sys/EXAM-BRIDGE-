@@ -55,3 +55,7 @@ All data comes from Supabase. There is **no mock data layer**.
 
 - Content lock on materials and CBT start (`ContentLock`)
 - Bank transfer + receipt upload → admin approve → 30 days active
+
+## Independent Agent Portal update
+
+See [AGENT_PORTAL_INSTALLATION.md](./AGENT_PORTAL_INSTALLATION.md) for the Agent Portal installation order, Supabase migration, environment variables, receipt storage path and validation notes. Apply `SUPABASE_AGENT_PORTAL_MIGRATION.sql` only after reviewing it against your current Supabase schema and taking a backup.
