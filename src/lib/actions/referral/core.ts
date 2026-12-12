@@ -323,7 +323,6 @@ export async function creditCommissionForApprovedPayment(payment: {
     student_id: referral.referrer_user_id,
     title: "Referral commission earned",
     body: `You earned ₦${settings.commissionNaira} for a successful student subscription.`,
-    type: "referral",
     read: false,
   });
 

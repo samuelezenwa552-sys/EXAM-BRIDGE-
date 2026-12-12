@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { creditCommissionForApprovedPayment } from "@/lib/actions/referral/core";
 
 export type ActionResult = { error?: string; success?: boolean };
 
@@ -93,7 +94,18 @@ export async function approvePayment(paymentId: string): Promise<ActionResult> {
     .eq("id", payment.student_id);
   if (profErr) return { error: profErr.message };
 
+  try {
+    await creditCommissionForApprovedPayment({
+      id: payment.id,
+      student_id: payment.student_id,
+    });
+  } catch (e) {
+    console.error("referral commission", e);
+  }
+
   revalidatePath("/admin/payments");
+  revalidatePath("/admin/referrals");
+  revalidatePath("/referrals");
   return { success: true };
 }
 

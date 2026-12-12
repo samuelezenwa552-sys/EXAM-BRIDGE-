@@ -118,7 +118,6 @@ export async function setAgentStatus(
     student_id: userId,
     title: titles[status] || "Agent status updated",
     body: note || titles[status] || "Your agent status was updated.",
-    type: "referral",
     read: false,
   });
   await audit(admin as never, auth.userId!, "agent_status", "referral_profile", userId, {
@@ -300,39 +299,24 @@ export async function completePayout(input: {
     .eq("payout_id", input.payoutId)
     .in("status", ["reserved", "unpaid"]);
 
-  // Update paid totals on profile
-  await admin
-    .from("referral_profiles")
-    .update({
-      total_paid_kobo: admin.rpc
-        ? undefined
-        : undefined,
-      updated_at: now,
-    })
-    .eq("user_id", payout.recipient_user_id);
-
-  // Best-effort increment
-  const { data: prof } = await admin
-    .from("referral_profiles")
-    .select("total_paid_kobo")
-    .eq("user_id", payout.recipient_user_id)
-    .single();
-  if (prof) {
-    await admin
-      .from("referral_profiles")
-      .update({
-        total_paid_kobo: Number(prof.total_paid_kobo || 0) + Number(payout.amount_kobo),
-      })
-      .eq("user_id", payout.recipient_user_id);
+  // Atomic paid total (RPC defined in SETUP_REFERRAL_COMPLETE.sql)
+  const amountKobo = Number(payout.amount_kobo) || 0;
+  const { error: rpcErr } = await admin.rpc("referral_increment_total_paid", {
+    p_user_id: payout.recipient_user_id,
+    p_amount_kobo: amountKobo,
+  });
+  if (rpcErr) {
+    console.error("referral_increment_total_paid", rpcErr.message);
   }
 
   await admin.from("notifications").insert({
     student_id: payout.recipient_user_id,
     title: "Referral Commission Paid!",
     body: `ExamBridge recorded a commission payment of ₦${(
-      Number(payout.amount_kobo) / 100
-    ).toLocaleString()} into your registered bank account. Payout reference: ${payout.reference}.`,
-    type: "referral",
+      amountKobo / 100
+    ).toLocaleString()} into your registered bank account. Payout reference: ${
+      payout.reference || payout.id
+    }.`,
     read: false,
   });
 
@@ -404,7 +388,6 @@ export async function reviewBankChangeRequest(
       decision === "approved"
         ? "Your new bank details are now active for commission payouts."
         : note || "Your bank detail change request was rejected.",
-    type: "referral",
     read: false,
   });
 

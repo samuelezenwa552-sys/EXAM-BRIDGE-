@@ -5,6 +5,7 @@ import {
   verifyFlutterwavePayment,
   webhookHashMatches,
 } from "@/lib/payments/flutterwave";
+import { creditCommissionForApprovedPayment } from "@/lib/actions/referral/core";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,15 @@ async function activate(txRef: string, flwTxId?: string) {
     });
   } catch {
     /* non-fatal */
+  }
+
+  try {
+    await creditCommissionForApprovedPayment({
+      id: payment.id,
+      student_id: payment.student_id,
+    });
+  } catch (e) {
+    console.error("referral commission (flutterwave)", e);
   }
 
   return { ok: true as const };
