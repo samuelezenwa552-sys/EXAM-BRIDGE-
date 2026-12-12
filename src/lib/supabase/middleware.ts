@@ -104,7 +104,7 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
-  // --- Agent routes ---
+  // --- Agent routes (capability on referral_profiles, not profiles.role) ---
   if (path.startsWith("/agent")) {
     if (!user) {
       const u = request.nextUrl.clone();
@@ -116,9 +116,24 @@ export async function updateSession(request: NextRequest) {
       .select("role")
       .eq("id", user.id)
       .single();
-    if (profile?.role !== "agent") {
+    if (profile?.role === "admin") {
       const u = request.nextUrl.clone();
-      u.pathname = profile?.role === "admin" ? "/admin/dashboard" : "/dashboard";
+      u.pathname = "/admin/dashboard";
+      return NextResponse.redirect(u);
+    }
+    const { data: refProf } = await supabase
+      .from("referral_profiles")
+      .select("status, account_type")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    // Pending, active, rejected, suspended agents may open /agent (UI gates features)
+    const isAgentApp =
+      refProf &&
+      refProf.account_type === "agent" &&
+      ["pending", "active", "rejected", "suspended"].includes(refProf.status);
+    if (!isAgentApp) {
+      const u = request.nextUrl.clone();
+      u.pathname = "/dashboard";
       return NextResponse.redirect(u);
     }
     return supabaseResponse;

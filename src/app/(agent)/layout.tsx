@@ -13,12 +13,27 @@ export default async function AgentLayout({
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+
   const { data: profile } = await supabase
     .from("profiles")
     .select("role, full_name")
     .eq("id", user.id)
     .single();
-  if (profile?.role !== "agent") redirect("/dashboard");
+  if (profile?.role === "admin") redirect("/admin/dashboard");
+
+  const { data: refProf } = await supabase
+    .from("referral_profiles")
+    .select("status, account_type")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const isAgentApp =
+    refProf &&
+    refProf.account_type === "agent" &&
+    ["pending", "active", "rejected", "suspended"].includes(
+      String(refProf.status)
+    );
+  if (!isAgentApp) redirect("/dashboard");
 
   return (
     <div className="min-h-screen bg-page">
@@ -29,12 +44,19 @@ export default async function AgentLayout({
             <p className="font-heading font-bold text-primary text-sm">
               Exam Bridge
             </p>
-            <p className="text-[10px] text-text-muted uppercase">Agent</p>
+            <p className="text-[10px] text-text-muted uppercase">
+              Agent · student account
+            </p>
           </div>
         </Link>
-        <p className="text-sm text-text-secondary truncate max-w-[40%]">
-          {profile?.full_name || "Agent"}
-        </p>
+        <div className="flex items-center gap-3 text-sm">
+          <Link href="/dashboard" className="text-primary font-medium">
+            Student home
+          </Link>
+          <span className="text-text-secondary truncate max-w-[30%]">
+            {profile?.full_name || "Agent"}
+          </span>
+        </div>
       </header>
       <main>{children}</main>
     </div>

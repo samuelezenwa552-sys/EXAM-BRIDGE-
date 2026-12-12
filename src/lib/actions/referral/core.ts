@@ -124,10 +124,12 @@ export async function getMyReferralDashboard() {
   };
 }
 
-export async function updateMyBankDetails(input: {
+/** Agents cannot edit active bank details directly — submit a change request. */
+export async function requestBankDetailChange(input: {
   bankName: string;
   accountNumber: string;
   accountName: string;
+  reason?: string;
 }) {
   const supabase = await createClient();
   const {
@@ -137,21 +139,50 @@ export async function updateMyBankDetails(input: {
   const bankName = input.bankName.trim();
   const accountNumber = input.accountNumber.trim();
   const accountName = input.accountName.trim();
+  const reason = (input.reason || "").trim();
   if (!bankName || !accountNumber || !accountName) {
     return { error: "All bank fields are required" };
   }
-  await ensureStudentReferralProfile(user.id);
-  const { error } = await supabase
+
+  const { data: profile } = await supabase
     .from("referral_profiles")
-    .update({
-      bank_name: bankName,
-      account_number: accountNumber,
-      account_name: accountName,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("user_id", user.id);
+    .select("status, account_type")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!profile || profile.account_type !== "agent") {
+    return { error: "Only agents can request bank detail changes" };
+  }
+  if (profile.status !== "active") {
+    return { error: "Agent account must be active to change bank details" };
+  }
+
+  const { data: pending } = await supabase
+    .from("referral_bank_change_requests")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("status", "pending")
+    .maybeSingle();
+  if (pending) return { error: "You already have a pending bank change request" };
+
+  const { error } = await supabase.from("referral_bank_change_requests").insert({
+    user_id: user.id,
+    proposed_bank_name: bankName,
+    proposed_account_number: accountNumber,
+    proposed_account_name: accountName,
+    reason: reason || null,
+    status: "pending",
+  });
   if (error) return { error: error.message };
   return { success: true as const };
+}
+
+/** @deprecated Use requestBankDetailChange — direct bank updates are blocked by RLS. */
+export async function updateMyBankDetails(input: {
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+}) {
+  return requestBankDetailChange(input);
 }
 
 export async function requestWithdrawal(note?: string) {
@@ -178,6 +209,9 @@ export async function requestWithdrawal(note?: string) {
     };
   }
   if (dash.stats.unpaidKobo <= 0) return { error: "No unpaid balance" };
+  if (dash.profile.status !== "active") {
+    return { error: "Only approved active agents/referrers can request withdrawals" };
+  }
 
   const { error } = await supabase.from("referral_withdrawal_requests").insert({
     user_id: user.id,
