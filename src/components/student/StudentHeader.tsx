@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
+import Logo from "@/components/brand/Logo";
 import {
   useStudentMenu,
   useStudentUser,
@@ -15,6 +16,8 @@ interface StudentHeaderProps {
   avatarUrl?: string | null;
   unreadCount?: number;
   onOpenSidebar?: () => void;
+  showLogo?: boolean;
+  unreadDotOnly?: boolean;
 }
 
 export default function StudentHeader({
@@ -25,6 +28,8 @@ export default function StudentHeader({
   avatarUrl,
   unreadCount = 0,
   onOpenSidebar,
+  showLogo = false,
+  unreadDotOnly = false,
 }: StudentHeaderProps) {
   const openFromContext = useStudentMenu();
   const user = useStudentUser();
@@ -56,6 +61,11 @@ export default function StudentHeader({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
+        {showLogo && (
+          <Link href="/dashboard" aria-label="Exam Bridge home" className="flex shrink-0 items-center">
+            <Logo size={34} />
+          </Link>
+        )}
         {showBack ? (
           <Link
             href={backHref}
@@ -89,9 +99,16 @@ export default function StudentHeader({
             />
           </svg>
           {unreadCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-error text-white text-[10px] font-bold flex items-center justify-center">
-              {unreadCount > 9 ? "9+" : unreadCount}
-            </span>
+            unreadDotOnly ? (
+              <span
+                className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white"
+                aria-label={`${unreadCount} unread notifications`}
+              />
+            ) : (
+              <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-error px-1 text-[10px] font-bold text-white">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )
           )}
         </Link>
         <Link

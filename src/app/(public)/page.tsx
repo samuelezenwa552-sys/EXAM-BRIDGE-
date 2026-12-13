@@ -28,10 +28,10 @@ function AcademicMark() {
 function FeatureIcon({ kind }: { kind: "video" | "pdf" | "cbt" }) {
   if (kind === "video") {
     return (
-      <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+      <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-red-600 shadow-inner">
         <svg viewBox="0 0 24 24" fill="none" className="h-9 w-9" aria-hidden="true">
-          <rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" strokeWidth="1.8" />
-          <path d="m10 9 5 3-5 3V9Z" fill="currentColor" />
+          <rect x="3" y="5" width="18" height="14" rx="3" fill="currentColor" />
+          <path d="m10 8.5 5.5 3.5-5.5 3.5v-7Z" fill="white" />
         </svg>
         <span className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full border-2 border-white bg-red-500" />
       </div>
@@ -39,17 +39,17 @@ function FeatureIcon({ kind }: { kind: "video" | "pdf" | "cbt" }) {
   }
   if (kind === "pdf") {
     return (
-      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-amber-700 shadow-inner">
         <svg viewBox="0 0 24 24" fill="none" className="h-9 w-9" aria-hidden="true">
-          <path d="M6 2.8h8l4.5 4.5v13.9H6a2 2 0 0 1-2-2V4.8a2 2 0 0 1 2-2Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-          <path d="M14 3v5h5M7.5 13h9M7.5 16.5h6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-          <path d="M8 10.2h3.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          <path d="M6 2.8h8l4.5 4.5v13.9H6a2 2 0 0 1-2-2V4.8a2 2 0 0 1 2-2Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M14 3v5h5M7.5 13h9M7.5 16.5h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M8 10.2h3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       </div>
     );
   }
   return (
-    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-50 text-sky-700">
+    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-sky-700 shadow-inner">
       <svg viewBox="0 0 24 24" fill="none" className="h-9 w-9" aria-hidden="true">
         <rect x="2.8" y="3.5" width="18.4" height="13" rx="2" stroke="currentColor" strokeWidth="1.8" />
         <path d="M8 20.5h8M12 16.8v3.7M7.5 8.5h9M7.5 11.8h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -64,22 +64,22 @@ export default function LandingPage() {
       kind: "video" as const,
       eyebrow: "COMING SOON",
       title: "Video lessons",
-      body: "We are preparing quality video lessons. PDFs, documents, and CBT practice are available now.",
-      accent: "border-rose-100",
+      body: "Quality video lessons are coming soon.",
+      accent: "bg-gradient-to-br from-red-600 via-rose-600 to-red-700 text-white",
     },
     {
       kind: "pdf" as const,
       eyebrow: "STUDY ANYWHERE",
       title: "Read PDF study notes",
-      body: "Structured notes for revision — online or downloaded offline.",
-      accent: "border-amber-100",
+      body: "Clear study notes for focused revision, online or offline.",
+      accent: "bg-gradient-to-br from-amber-300 via-yellow-200 to-orange-200 text-amber-950",
     },
     {
       kind: "cbt" as const,
       eyebrow: "TEST YOURSELF",
       title: "Take real CBT practice",
-      body: "Timed exams with scoring so you know where you stand.",
-      accent: "border-sky-100",
+      body: "Timed practice to test what you know.",
+      accent: "bg-gradient-to-br from-sky-600 via-blue-600 to-indigo-700 text-white",
     },
   ];
 
@@ -177,18 +177,18 @@ export default function LandingPage() {
             {features.map((feature) => (
               <article
                 key={feature.title}
-                className={`rounded-3xl border ${feature.accent} bg-white p-6 shadow-lg shadow-slate-900/5 transition-transform duration-200 hover:-translate-y-1`}
+                className={`rounded-3xl border border-white/50 p-6 shadow-xl shadow-slate-900/10 transition-transform duration-200 hover:-translate-y-1 ${feature.accent}`}
               >
                 <div className="mb-5 flex items-start justify-between gap-3">
                   <FeatureIcon kind={feature.kind} />
-                  <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[10px] font-extrabold tracking-[0.12em] text-slate-500">
+                  <span className="rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-extrabold tracking-[0.12em] text-slate-700">
                     {feature.eyebrow}
                   </span>
                 </div>
-                <h3 className="font-heading text-lg font-extrabold text-slate-900">
+                <h3 className="font-heading text-lg font-extrabold text-current">
                   {feature.title}
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                <p className="mt-2 text-sm font-medium leading-relaxed text-current/85">
                   {feature.body}
                 </p>
               </article>
