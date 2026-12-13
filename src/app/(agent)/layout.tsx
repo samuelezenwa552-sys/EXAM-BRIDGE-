@@ -27,6 +27,7 @@ export default async function AgentLayout({ children }: { children: React.ReactN
     .maybeSingle();
 
   if (!agent || agent.account_type !== "agent") redirect("/dashboard");
+  if (agent.status !== "active") redirect(agent.status === "pending" ? "/referrals" : "/dashboard");
 
   const first = agent.first_name || profile?.full_name?.split(" ")[0] || "Agent";
 

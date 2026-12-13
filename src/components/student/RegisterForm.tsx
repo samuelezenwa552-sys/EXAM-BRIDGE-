@@ -41,14 +41,19 @@ export default function RegisterForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <input type="hidden" name="ref" value={refCode} />
-      {refCode ? (
-        <div className="rounded-lg border border-primary/30 bg-primary-light/50 px-3 py-3 space-y-1">
-          <label className="block text-xs font-medium text-text-secondary">Agent referral code</label>
-          <input aria-label="Applied agent referral code" value={refCode} readOnly className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm font-semibold text-primary" />
-          <p className="text-xs text-text-secondary">This code will be attached to your account when you register.</p>
-        </div>
-      ) : null}
+      <div>
+        <label htmlFor="referralCode" className="mb-1.5 block text-sm font-medium text-text-primary">Agent Referral Code (Optional)</label>
+        <input
+          id="referralCode"
+          name="referralCode"
+          type="text"
+          defaultValue={refCode}
+          placeholder="Enter agent referral code"
+          autoCapitalize="characters"
+          maxLength={32}
+          className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary uppercase focus:outline-none focus:ring-2 focus:ring-primary/30"
+        />
+      </div>
       {error && (
         <div className="p-3 rounded-xl bg-red-50 text-error text-sm">{error}</div>
       )}

@@ -329,13 +329,21 @@ export async function attributeReferralOnSignup(
 
   if (lookupError) {
     console.error("Referral code lookup failed", lookupError.message);
-    return;
+    throw new Error("We could not verify your referral code. Please try again.");
   }
-  if (!refProfile || refProfile.status !== "active") return;
-  if (refProfile.user_id === referredUserId) return;
+  if (!refProfile || refProfile.status !== "active") {
+    throw new Error("The referral code is no longer valid. Please check it and try again.");
+  }
+  if (refProfile.user_id === referredUserId) {
+    throw new Error("You cannot use your own referral code.");
+  }
 
   const settings = await getReferralSettings();
-  if (!settings.enabled) return;
+  if (!settings.enabled) throw new Error("The referral programme is currently unavailable.");
+  if ((refProfile.account_type === "agent" && !settings.agentsEnabled) ||
+      (refProfile.account_type === "student" && !settings.studentsEnabled)) {
+    throw new Error("This referral code is not currently enabled.");
+  }
 
   const { error: insertError } = await admin.from("referrals").upsert({
     referrer_user_id: refProfile.user_id,
@@ -343,7 +351,12 @@ export async function attributeReferralOnSignup(
     referral_code: code,
     status: "registered",
   }, { onConflict: "referred_user_id", ignoreDuplicates: true });
-  if (insertError) console.error("Referral attribution failed", insertError.message);
+  if (insertError) {
+    console.error("Referral attribution failed", insertError.message);
+    if (insertError.code !== "23505") {
+      throw new Error("We could not save your referral attribution. Please contact ExamBridge support before subscribing.");
+    }
+  }
 }
 
 /**

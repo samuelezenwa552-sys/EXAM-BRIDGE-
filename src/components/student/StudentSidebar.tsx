@@ -99,7 +99,7 @@ export default function StudentSidebar({
         </div>
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-          {mainNav.map((item) => (
+          {mainNav.filter((item) => item.href !== "/referrals" || !agentStatus).map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -114,7 +114,8 @@ export default function StudentSidebar({
               {item.label}
             </Link>
           ))}
-          {agentStatus && <Link href="/agent/dashboard" onClick={onClose} className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-semibold text-primary hover:bg-primary-light">Agent Dashboard {agentStatus === "pending" ? "· Pending" : ""}</Link>}
+          {agentStatus === "active" && <Link href="/agent/dashboard" onClick={onClose} className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-semibold text-primary hover:bg-primary-light">Agent Dashboard</Link>}
+          {agentStatus === "pending" && <div className="px-3 py-2 text-xs text-amber-700">Agent application pending</div>}
           <div className="pt-3 mt-2 border-t border-border space-y-1">
             {(isSubscribed ? secondaryNavBase : [...secondaryNavBase, { href: "/subscribe", label: "Subscribe" }]).map((item) => (
               <Link

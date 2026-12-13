@@ -200,8 +200,16 @@ export async function signInStudent(formData: FormData): Promise<AuthResult> {
     return { error: GENERIC_AUTH_ERROR };
   }
   const { data: agentMembership } = await supabase
-    .from("referral_profiles").select("account_type").eq("user_id", data.user.id).maybeSingle();
-  if (agentMembership?.account_type === "agent") redirect("/agent/dashboard");
+    .from("referral_profiles").select("account_type,status").eq("user_id", data.user.id).maybeSingle();
+  if (agentMembership?.account_type === "agent" && agentMembership.status === "active") {
+    // Student accounts always start in the learning workspace; agent-only accounts
+    // are identified by the absence of an active student profile/subscription below.
+    const { data: studentProfile } = await supabase.from("profiles")
+      .select("role,status").eq("id", data.user.id).maybeSingle();
+    if (studentProfile?.role !== "student" || studentProfile.status !== "active") {
+      redirect("/agent/dashboard");
+    }
+  }
   redirect("/dashboard");
 }
 
