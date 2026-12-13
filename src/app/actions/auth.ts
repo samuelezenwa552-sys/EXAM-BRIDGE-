@@ -3,11 +3,9 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { notifyAdmins } from "@/lib/notifications/admin";
 import {
   attributeReferralOnSignup,
   ensureStudentReferralProfile,
-  validateReferralCodeForSignup,
 } from "@/lib/actions/referral/core";
 import { generateReferralCode } from "@/lib/data/referral/codes";
 import { getReferralSettings } from "@/lib/data/referral/settings";
@@ -34,8 +32,6 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   }
 
   const referralCode = String(formData.get("ref") || formData.get("referralCode") || "").trim();
-  const referralValidation = await validateReferralCodeForSignup(referralCode);
-  if (!referralValidation.valid) return { error: referralValidation.error };
 
   const supabase = await createClient();
   const { data: signData, error } = await supabase.auth.signUp({
@@ -58,119 +54,237 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
     try {
       await attributeReferralOnSignup(userId, referralCode || null);
       await ensureStudentReferralProfile(userId);
-      await notifyAdmins({ title: "New student registration", body: `${fullName} created an ExamBridge student account.`, actionUrl: "/admin/users", eventKey: `registration:${userId}` });
     } catch (e) {
       console.error("post-signup referral", e);
-      if (referralCode) {
-        return { error: "Your account was created, but we could not save the referral attribution. Please contact ExamBridge support with your registration email before subscribing." };
-      }
     }
   }
   redirect("/dashboard");
 }
 
-const NIGERIAN_STATES = new Set([
-  "Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno",
-  "Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","FCT","Gombe","Imo",
-  "Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa",
-  "Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba",
-  "Yobe","Zamfara"
-]);
-const cleanPersonName = (v: string) => v.trim().replace(/\s+/g, " ");
-const validPersonName = (v: string, optional = false) =>
-  (optional && !v) || (v.length <= 80 && /^[\p{L}]+(?:[ '\-][\p{L}]+)*$/u.test(v));
-const validPhone = (v: string) => /^\+?[0-9][0-9\s\-()]{7,18}$/.test(v);
-
 export async function signUpAgent(formData: FormData): Promise<AuthResult> {
-  const firstName = cleanPersonName(String(formData.get("firstName") || ""));
-  const middleName = cleanPersonName(String(formData.get("middleName") || ""));
-  const lastName = cleanPersonName(String(formData.get("lastName") || ""));
-  const email = String(formData.get("email") || "").trim().toLowerCase();
-  const phone = String(formData.get("phone") || "").trim();
-  const state = String(formData.get("state") || "").trim();
+  const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
-  const confirmPassword = String(formData.get("confirmPassword") || "");
-  if (!validPersonName(firstName) || !validPersonName(lastName) || !validPersonName(middleName, true))
-    return { error: "Enter valid first, middle (if applicable) and last names." };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email address." };
-  if (!validPhone(phone)) return { error: "Enter a valid phone number, including country code if applicable." };
-  if (!NIGERIAN_STATES.has(state)) return { error: "Select a valid Nigerian state or the FCT." };
-  if (password.length < 8) return { error: "Password must be at least 8 characters." };
-  if (password !== confirmPassword) return { error: "Passwords do not match." };
+  const fullName = String(formData.get("fullName") || "").trim();
+  const phone = String(formData.get("phone") || "").trim();
+  const bankName = String(formData.get("bankName") || "").trim();
+  const accountNumber = String(formData.get("accountNumber") || "").trim();
+  const accountName = String(formData.get("accountName") || "").trim();
+
+  if (!email || !password || !fullName) {
+    return { error: "Name, email and password are required." };
+  }
+  if (!bankName || !accountNumber || !accountName) {
+    return { error: "Bank name, account number and account name are required." };
+  }
+  if (password.length < 6) {
+    return { error: "Password must be at least 6 characters." };
+  }
 
   const settings = await getReferralSettings();
-  if (!settings.enabled || !settings.agentsEnabled || !settings.agentApplicationsOpen)
+  if (!settings.enabled || !settings.agentsEnabled || !settings.agentApplicationsOpen) {
     return { error: "Independent agent registration is currently closed." };
+  }
 
-  const fullName = [firstName, middleName, lastName].filter(Boolean).join(" ");
   const supabase = await createClient();
+  // One Auth account = student identity. Agent capability is separate (referral_profiles).
   const { data: signData, error } = await supabase.auth.signUp({
-    email, password,
-    options: { data: { full_name: fullName, first_name: firstName, middle_name: middleName || null,
-      last_name: lastName, phone, state_of_origin: state, account_type: "student" } },
+    email,
+    password,
+    options: {
+      data: {
+        full_name: fullName,
+        phone,
+        account_type: "student",
+      },
+    },
   });
   if (error) {
-    const msg = error.message.toLowerCase();
-    return { error: msg.includes("already") || msg.includes("registered")
-      ? "This email is already registered. Sign in and apply as an agent from your student account."
-      : error.message };
+    const msg = error.message || "";
+    if (msg.toLowerCase().includes("already") || msg.toLowerCase().includes("registered")) {
+      return {
+        error:
+          "This email is already registered. Sign in, then apply as an agent from your student account.",
+      };
+    }
+    return { error: msg };
   }
   const userId = signData.user?.id;
-  if (!userId) return { success: true };
+  if (!userId) {
+    return {
+      error:
+        "Account created. Confirm your email if required, then sign in and open Apply as agent from your profile.",
+    };
+  }
 
   let admin;
-  try { admin = createAdminClient(); }
-  catch { return { error: "Server configuration is incomplete. Contact support; do not register again with another email." }; }
+  try {
+    admin = createAdminClient();
+  } catch {
+    return {
+      error:
+        "Server is missing SUPABASE_SERVICE_ROLE_KEY. Agent application cannot be saved. Contact support.",
+    };
+  }
 
-  const { error: profileErr } = await admin.from("profiles").upsert({
-    id: userId, email, full_name: fullName, phone, role: "student", status: "inactive",
-    state_of_origin: state,
-  }, { onConflict: "id" });
-  if (profileErr) return { error: `Account profile could not be saved: ${profileErr.message}` };
+  // Keep profiles.role as student so educational access is preserved
+  const { error: profileErr } = await admin.from("profiles").upsert(
+    {
+      id: userId,
+      email,
+      full_name: fullName,
+      phone,
+      role: "student",
+      status: "inactive",
+    },
+    { onConflict: "id" }
+  );
+  if (profileErr) {
+    return { error: `Profile error: ${profileErr.message}` };
+  }
 
-  const code = generateReferralCode(userId + Date.now().toString());
-  const { error: agentErr } = await admin.from("referral_profiles").upsert({
-    user_id: userId, account_type: "agent", status: "pending", referral_code: code,
-    first_name: firstName, middle_name: middleName || null, last_name: lastName,
-    state, updated_at: new Date().toISOString(),
-  }, { onConflict: "user_id" });
-  if (agentErr) return { error: `Agent application could not be saved: ${agentErr.message}` };
-  await notifyAdmins({ title: "New agent application", body: `${fullName} submitted an agent application.`, actionUrl: "/admin/referrals?status=pending", eventKey: `agent_application:${userId}` });
+  const { data: existingApp } = await admin
+    .from("referral_profiles")
+    .select("id, status, account_type")
+    .eq("user_id", userId)
+    .maybeSingle();
 
-  if (signData.session) return { success: true };
+  if (existingApp) {
+    if (existingApp.status === "pending") {
+      return { success: true, error: undefined };
+    }
+    if (existingApp.status === "active" && existingApp.account_type === "agent") {
+      return { error: "You already have an active agent profile. Sign in to continue." };
+    }
+    // Upgrade existing student referral row to agent application
+    const { error: upErr } = await admin
+      .from("referral_profiles")
+      .update({
+        account_type: "agent",
+        status: "pending",
+        bank_name: bankName,
+        account_number: accountNumber,
+        account_name: accountName,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("user_id", userId);
+    if (upErr) return { error: upErr.message };
+  } else {
+    let code = generateReferralCode(userId);
+    let lastErr = "";
+    for (let i = 0; i < 5; i++) {
+      const { error: rpErr } = await admin.from("referral_profiles").insert({
+        user_id: userId,
+        account_type: "agent",
+        status: "pending",
+        referral_code: code,
+        bank_name: bankName,
+        account_number: accountNumber,
+        account_name: accountName,
+      });
+      if (!rpErr) {
+        lastErr = "";
+        break;
+      }
+      lastErr = rpErr.message;
+      code = generateReferralCode(userId + String(i) + Date.now());
+    }
+    if (lastErr) return { error: lastErr };
+  }
+
+  // Client navigates; avoid relying only on redirect throw from server actions
   return { success: true };
 }
 
-/** Existing authenticated student applies with the same Supabase Auth user ID. */
+/** Logged-in student applies to become an agent (no second Auth account). */
 export async function applyAsAgent(formData: FormData): Promise<AuthResult> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Please sign in first." };
-  const firstName = cleanPersonName(String(formData.get("firstName") || user.user_metadata?.first_name || ""));
-  const middleName = cleanPersonName(String(formData.get("middleName") || user.user_metadata?.middle_name || ""));
-  const lastName = cleanPersonName(String(formData.get("lastName") || user.user_metadata?.last_name || ""));
-  const state = String(formData.get("state") || user.user_metadata?.state_of_origin || "").trim();
-  if (!validPersonName(firstName) || !validPersonName(lastName) || !validPersonName(middleName, true))
-    return { error: "Please provide your first and last names." };
-  if (!NIGERIAN_STATES.has(state)) return { error: "Select your state or the FCT." };
+  const bankName = String(formData.get("bankName") || "").trim();
+  const accountNumber = String(formData.get("accountNumber") || "").trim();
+  const accountName = String(formData.get("accountName") || "").trim();
+  if (!bankName || !accountNumber || !accountName) {
+    return { error: "Bank name, account number and account name are required." };
+  }
+
   const settings = await getReferralSettings();
-  if (!settings.enabled || !settings.agentsEnabled || !settings.agentApplicationsOpen)
-    return { error: "Agent applications are currently closed." };
+  if (!settings.enabled || !settings.agentsEnabled || !settings.agentApplicationsOpen) {
+    return { error: "Independent agent registration is currently closed." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Please sign in first." };
+
   let admin;
-  try { admin = createAdminClient(); } catch { return { error: "Server configuration error. Contact support." }; }
-  const { data: existing } = await admin.from("referral_profiles").select("status, account_type")
-    .eq("user_id", user.id).maybeSingle();
-  if (existing?.account_type === "agent" && ["pending","active","suspended"].includes(existing.status))
-    return { error: existing.status === "pending" ? "Your application is already pending." : `Your agent account is ${existing.status}.` };
-  const fullName = [firstName, middleName, lastName].filter(Boolean).join(" ");
-  const values = { user_id: user.id, account_type: "agent", status: "pending",
-    referral_code: generateReferralCode(user.id + Date.now().toString()),
-    first_name: firstName, middle_name: middleName || null, last_name: lastName, state,
-    updated_at: new Date().toISOString(), reviewed_by: null, reviewed_at: null, review_note: null };
-  const { error } = await admin.from("referral_profiles").upsert(values, { onConflict: "user_id" });
-  if (error) return { error: error.message };
-  await admin.from("profiles").update({ full_name: fullName, state_of_origin: state }).eq("id", user.id);
-  await notifyAdmins({ title: "New agent application", body: `${fullName} submitted an agent application.`, actionUrl: "/admin/referrals?status=pending", eventKey: `agent_application:${user.id}` });
+  try {
+    admin = createAdminClient();
+  } catch {
+    return { error: "Server configuration error (service role). Contact support." };
+  }
+
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+  if (profile?.role === "admin") {
+    return { error: "Admin accounts cannot apply as agents." };
+  }
+
+  const { data: existing } = await admin
+    .from("referral_profiles")
+    .select("*")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (existing) {
+    if (existing.status === "pending") {
+      return { error: "Your agent application is already pending review." };
+    }
+    if (existing.status === "active" && existing.account_type === "agent") {
+      return { error: "You are already an approved agent." };
+    }
+    if (existing.status === "suspended") {
+      return { error: "Your agent account is suspended. Contact support." };
+    }
+    const { error: upErr } = await admin
+      .from("referral_profiles")
+      .update({
+        account_type: "agent",
+        status: "pending",
+        bank_name: bankName,
+        account_number: accountNumber,
+        account_name: accountName,
+        updated_at: new Date().toISOString(),
+        review_note: null,
+        reviewed_at: null,
+        reviewed_by: null,
+      })
+      .eq("user_id", user.id);
+    if (upErr) return { error: upErr.message };
+    return { success: true };
+  }
+
+  let code = generateReferralCode(user.id);
+  let lastErr = "";
+  for (let i = 0; i < 5; i++) {
+    const { error: rpErr } = await admin.from("referral_profiles").insert({
+      user_id: user.id,
+      account_type: "agent",
+      status: "pending",
+      referral_code: code,
+      bank_name: bankName,
+      account_number: accountNumber,
+      account_name: accountName,
+    });
+    if (!rpErr) {
+      lastErr = "";
+      break;
+    }
+    lastErr = rpErr.message;
+    code = generateReferralCode(user.id + String(i) + Date.now());
+  }
+  if (lastErr) return { error: lastErr };
   return { success: true };
 }
 
@@ -203,17 +317,17 @@ export async function signInStudent(formData: FormData): Promise<AuthResult> {
     await supabase.auth.signOut();
     return { error: GENERIC_AUTH_ERROR };
   }
-  const { data: agentMembership } = await supabase
-    .from("referral_profiles").select("account_type,status").eq("user_id", data.user.id).maybeSingle();
-  if (agentMembership?.account_type === "agent" && agentMembership.status === "active") {
-    // Student accounts always start in the learning workspace; agent-only accounts
-    // are identified by the absence of an active student profile/subscription below.
-    const { data: studentProfile } = await supabase.from("profiles")
-      .select("role,status").eq("id", data.user.id).maybeSingle();
-    if (studentProfile?.role !== "student" || studentProfile.status !== "active") {
-      redirect("/agent/dashboard");
-    }
+  // Approved agents keep their student identity but enter the agent workspace on login.
+  const admin = createAdminClient();
+  const { data: agentProfile } = await admin
+    .from("referral_profiles")
+    .select("status, account_type")
+    .eq("user_id", data.user.id)
+    .maybeSingle();
+  if (agentProfile?.account_type === "agent" && agentProfile.status === "active") {
+    redirect("/agent/dashboard");
   }
+  // Pending applicants and ordinary students can continue exploring the student side.
   redirect("/dashboard");
 }
 

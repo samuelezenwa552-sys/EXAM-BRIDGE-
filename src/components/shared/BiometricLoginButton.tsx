@@ -13,11 +13,10 @@ import {
 } from "@/lib/actions/passkeys";
 
 const EMAIL_KEY = "eb_last_email";
+const ENABLED_KEY = "eb_fingerprint_enabled";
 
 type Props = {
-  /** Optional controlled email from the form above */
   email?: string;
-  /** student | admin — only affects localStorage key prefix messaging */
   variant?: "student" | "admin";
 };
 
@@ -27,14 +26,17 @@ export default function BiometricLoginButton({ email, variant = "student" }: Pro
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [emailInput, setEmailInput] = useState("");
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     setSupported(browserSupportsWebAuthn());
     try {
-      const saved = localStorage.getItem(EMAIL_KEY);
+      const saved = localStorage.getItem(EMAIL_KEY) || "";
+      const enabled = localStorage.getItem(ENABLED_KEY) === "1";
       if (saved) setEmailInput(saved);
+      if (saved && enabled) setOpen(true);
     } catch {
-      /* ignore */
+      // Storage may be unavailable; user can still open fingerprint login manually.
     }
   }, []);
 
@@ -44,7 +46,7 @@ export default function BiometricLoginButton({ email, variant = "student" }: Pro
     setError(null);
     const em = (email || emailInput || "").trim().toLowerCase();
     if (!em) {
-      setError("Enter your email above, then try biometric login.");
+      setError("Enter your account email to use fingerprint login.");
       return;
     }
     setLoading(true);
@@ -64,15 +66,12 @@ export default function BiometricLoginButton({ email, variant = "student" }: Pro
       }
       try {
         localStorage.setItem(EMAIL_KEY, em);
-      } catch {
-        /* ignore */
-      }
+        localStorage.setItem(ENABLED_KEY, "1");
+      } catch { /* ignore */ }
       const dest =
         "redirectTo" in finish && finish.redirectTo
           ? finish.redirectTo
-          : variant === "admin"
-            ? "/admin/dashboard"
-            : "/dashboard";
+          : variant === "admin" ? "/admin/dashboard" : "/dashboard";
       router.replace(dest);
       router.refresh();
     } catch (e) {
@@ -83,34 +82,50 @@ export default function BiometricLoginButton({ email, variant = "student" }: Pro
   }
 
   return (
-    <div className="space-y-2">
-      <div className="relative flex items-center gap-3 py-1">
-        <div className="flex-1 h-px bg-border" />
-        <span className="text-xs text-text-muted">or</span>
-        <div className="flex-1 h-px bg-border" />
-      </div>
-      {!email && (
-        <input
-          type="email"
-          value={emailInput}
-          onChange={(e) => setEmailInput(e.target.value)}
-          placeholder="Email for biometric login"
-          className="w-full h-11 px-3 rounded-lg border border-border bg-surface text-sm"
-          autoComplete="username"
-        />
+    <>
+      {!open && (
+        <Button type="button" variant="outline" fullWidth onClick={() => setOpen(true)}>
+          <span aria-hidden>◎</span> Login with Fingerprint
+        </Button>
       )}
-      {error && (
-        <p className="text-xs text-error text-center">{error}</p>
+      {open && (
+        <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/35 px-3" role="dialog" aria-modal="true" aria-labelledby="fingerprint-login-title">
+          <div className="mb-0 w-full max-w-md rounded-t-3xl border border-border bg-surface px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl animate-in slide-in-from-bottom duration-200">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border" />
+            <div className="text-center">
+              <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <svg viewBox="0 0 24 24" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M12 11a2 2 0 0 0-2 2c0 3-1 5-2 6" />
+                  <path d="M14 13c0 4-1 6-2 8" />
+                  <path d="M8 13a4 4 0 0 1 8 0c0 2-.2 4-1 6" />
+                  <path d="M6 13a6 6 0 0 1 12 0" />
+                  <path d="M4 13a8 8 0 0 1 16 0" />
+                  <path d="M12 3v2" />
+                </svg>
+              </div>
+              <h2 id="fingerprint-login-title" className="text-lg font-bold text-text-primary">Sign in with fingerprint</h2>
+              <p className="mt-1 text-xs text-text-muted">Use the fingerprint registered on this device.</p>
+            </div>
+            {!email && (
+              <input
+                type="email"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="Your account email"
+                autoComplete="username"
+                className="mt-4 h-11 w-full rounded-lg border border-border bg-page px-3 text-sm text-text-primary"
+              />
+            )}
+            {error && <p className="mt-3 text-center text-xs text-error">{error}</p>}
+            <Button type="button" fullWidth loading={loading} className="mt-4" onClick={onClick}>
+              Verify fingerprint
+            </Button>
+            <button type="button" className="mt-3 min-h-10 w-full text-sm font-semibold text-text-secondary" onClick={() => { setOpen(false); setError(null); }}>
+              Use email and password instead
+            </button>
+          </div>
+        </div>
       )}
-      <Button
-        type="button"
-        variant="secondary"
-        fullWidth
-        loading={loading}
-        onClick={onClick}
-      >
-        Login with Fingerprint / Face ID
-      </Button>
-    </div>
+    </>
   );
 }

@@ -81,6 +81,19 @@ export async function listMyPasskeys(): Promise<
   }[];
 }
 
+/** Returns the signed-in user's email only when they have a registered passkey. */
+export async function getMyPasskeyLoginEmail(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user?.email) return null;
+  const { data } = await supabase
+    .from("user_passkeys")
+    .select("id")
+    .eq("user_id", user.id)
+    .limit(1);
+  return data?.length ? user.email : null;
+}
+
 export async function startPasskeyRegistration(): Promise<
   | { success: true; options: Awaited<ReturnType<typeof generateRegistrationOptions>> }
   | ActionErr
@@ -104,14 +117,14 @@ export async function startPasskeyRegistration(): Promise<
     userName: user.email,
     userDisplayName:
       (user.user_metadata?.full_name as string | undefined) || user.email,
-    userID: Uint8Array.from(new TextEncoder().encode(user.id)),
+    userID: new TextEncoder().encode(user.id),
     attestationType: "none",
     excludeCredentials: (existing || []).map((row: { credential_id: string }) => ({
       id: row.credential_id,
     })),
     authenticatorSelection: {
       residentKey: "preferred",
-      userVerification: "preferred",
+      userVerification: "required",
       authenticatorAttachment: "platform",
     },
   });
@@ -249,7 +262,7 @@ export async function startPasskeyLogin(email: string): Promise<
   const { rpID } = getRpConfig();
   const options = await generateAuthenticationOptions({
     rpID,
-    userVerification: "preferred",
+    userVerification: "required",
     allowCredentials: keys.map(
       (k: { credential_id: string; transports: string[] | null }) => ({
         id: k.credential_id,
@@ -359,7 +372,16 @@ export async function finishPasskeyLogin(
     return { success: false, error: otpError.message };
   }
 
-  const redirectTo =
-    profile.role === "admin" ? "/admin/dashboard" : "/dashboard";
+  let redirectTo = profile.role === "admin" ? "/admin/dashboard" : "/dashboard";
+  if (profile.role !== "admin") {
+    const { data: agentProfile } = await admin
+      .from("referral_profiles")
+      .select("status, account_type")
+      .eq("user_id", profile.id)
+      .maybeSingle();
+    if (agentProfile?.account_type === "agent" && agentProfile.status === "active") {
+      redirectTo = "/agent/dashboard";
+    }
+  }
   return { success: true, redirectTo };
 }

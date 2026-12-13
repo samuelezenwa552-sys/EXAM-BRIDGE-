@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
@@ -12,6 +13,7 @@ import {
   startPasskeyRegistration,
   finishPasskeyRegistration,
   deletePasskey,
+  getMyPasskeyLoginEmail,
 } from "@/lib/actions/passkeys";
 
 export default function BiometricSetup() {
@@ -38,9 +40,11 @@ export default function BiometricSetup() {
   if (!supported) {
     return (
       <div className="rounded-2xl border border-border bg-surface p-4 space-y-1">
-        <p className="text-sm font-semibold text-text-primary">Biometric Login</p>
+        <p className="text-sm font-semibold text-text-primary">
+          Fingerprint Login
+        </p>
         <p className="text-xs text-text-muted">
-          This device does not support Fingerprint / Face ID passkeys.
+          This browser or device does not support fingerprint passkey login.
         </p>
       </div>
     );
@@ -49,27 +53,52 @@ export default function BiometricSetup() {
   function enable() {
     startTransition(async () => {
       const start = await startPasskeyRegistration();
+
       if (!start.success) {
         showToast(start.error, "error");
         return;
       }
+
       try {
-        const attResp = await startRegistration({ optionsJSON: start.options });
+        const attResp = await startRegistration({
+          optionsJSON: start.options,
+        });
+
         const finish = await finishPasskeyRegistration(
           attResp,
-          typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 80) : "Device"
+          typeof navigator !== "undefined"
+            ? navigator.userAgent.slice(0, 80)
+            : "Device"
         );
+
         if (!finish.success) {
           showToast(finish.error, "error");
           return;
         }
-        showToast("Biometric login enabled", "success");
+
+        showToast("Fingerprint login enabled", "success");
+
         const list = await listMyPasskeys();
         setKeys(list);
+
+        const loginEmail = await getMyPasskeyLoginEmail();
+
+        if (loginEmail) {
+          try {
+            localStorage.setItem("eb_last_email", loginEmail);
+            localStorage.setItem("eb_fingerprint_enabled", "1");
+          } catch {
+            // Private browsing may block local storage;
+            // manual login remains available.
+          }
+        }
       } catch (e) {
         const msg =
           e instanceof Error ? e.message : "Cancelled or failed";
-        if (!/cancel|abort/i.test(msg)) showToast(msg, "error");
+
+        if (!/cancel|abort/i.test(msg)) {
+          showToast(msg, "error");
+        }
       }
     });
   }
@@ -77,10 +106,20 @@ export default function BiometricSetup() {
   function remove(id: string) {
     startTransition(async () => {
       const res = await deletePasskey(id);
-      if (!res.success) showToast(res.error, "error");
-      else {
-        showToast("Passkey removed", "success");
+
+      if (!res.success) {
+        showToast(res.error, "error");
+      } else {
+        showToast("Fingerprint login disabled", "success");
         setKeys((k) => k.filter((x) => x.id !== id));
+
+        if (keys.length <= 1) {
+          try {
+            localStorage.removeItem("eb_fingerprint_enabled");
+          } catch {
+            // Ignore storage errors.
+          }
+        }
       }
     });
   }
@@ -88,11 +127,16 @@ export default function BiometricSetup() {
   return (
     <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
       <div>
-        <p className="text-sm font-semibold text-text-primary">Biometric Login</p>
+        <p className="text-sm font-semibold text-text-primary">
+          Fingerprint Login
+        </p>
         <p className="text-xs text-text-muted mt-0.5">
-          Use Fingerprint or Face ID instead of your password on this device.
+          Enable fingerprint sign-in on this device. Your fingerprint stays
+          on your phone; ExamBridge stores only the passkey&apos;s public
+          credential.
         </p>
       </div>
+
       {keys.length > 0 && (
         <ul className="space-y-2">
           {keys.map((k) => (
@@ -103,6 +147,7 @@ export default function BiometricSetup() {
               <span className="truncate text-text-primary">
                 {k.device_name || "Passkey"}
               </span>
+
               <button
                 type="button"
                 disabled={pending}
@@ -115,6 +160,7 @@ export default function BiometricSetup() {
           ))}
         </ul>
       )}
+
       <Button
         type="button"
         variant="secondary"
@@ -122,7 +168,7 @@ export default function BiometricSetup() {
         loading={pending}
         onClick={enable}
       >
-        Enable Fingerprint / Face ID
+        Enable Fingerprint Login
       </Button>
     </div>
   );
