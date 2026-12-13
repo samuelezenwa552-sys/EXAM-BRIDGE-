@@ -81,16 +81,27 @@ export default async function AdminDashboardPage() {
             { n: stats.activeSubs, l: "Active Subs", bg: "bg-accent-light/70 border-accent/30", icon: "✓" },
             { n: stats.pendingPayments, l: "Pending Pay", bg: "bg-sky-50 border-sky-200", icon: "₦" },
             { n: stats.subjects, l: "Subjects", bg: "bg-amber-50 border-amber-200", icon: "📚" },
-          ].map((s) => (
-            <div
-              key={s.l}
-              className={`text-center py-4 rounded-2xl border shadow-sm ${s.bg}`}
-            >
-              <div className="text-lg mb-1">{s.icon}</div>
-              <p className="font-heading text-xl font-bold text-primary">{s.n}</p>
-              <p className="text-xs text-text-secondary mt-0.5">{s.l}</p>
-            </div>
-          ))}
+          ].map((s) => {
+            const destinations: Record<string, string> = {
+              Students: "/admin/users",
+              "Active Subs": "/admin/subscriptions",
+              "Pending Pay": "/admin/payments",
+              Subjects: "/admin/subjects",
+            };
+            return (
+              <Link
+                key={s.l}
+                href={destinations[s.l]}
+                aria-label={`Open ${s.l}`}
+                className={`block text-center py-4 rounded-2xl border shadow-sm ${s.bg} hover:border-primary hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2`}
+              >
+                <div className="text-lg mb-1">{s.icon}</div>
+                <p className="font-heading text-xl font-bold text-primary">{s.n}</p>
+                <p className="text-xs text-text-secondary mt-0.5">{s.l}</p>
+                <p className="text-[10px] text-primary mt-1">Open →</p>
+              </Link>
+            );
+          })}
         </div>
 
         <Link href="/admin/referrals?status=pending" className="block rounded-2xl border border-border bg-surface p-4 hover:border-primary transition">

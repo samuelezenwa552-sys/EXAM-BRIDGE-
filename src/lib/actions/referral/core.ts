@@ -70,11 +70,15 @@ export async function getMyReferralDashboard() {
   }
   if (!profile) return { error: "Referral programme unavailable" as const };
 
-  const { data: referrals } = await supabase
+  const { data: referrals, error: referralsError } = await supabase
     .from("referrals")
-    .select("id, referred_user_id, status, created_at, referral_code")
+    .select("id, referred_user_id, status, created_at, referral_code, student:referred_user_id(full_name, email, phone)")
     .eq("referrer_user_id", user.id)
     .order("created_at", { ascending: false });
+  if (referralsError) {
+    console.error("getMyReferralDashboard referrals", referralsError.message);
+    return { error: `Could not load your referred students: ${referralsError.message}` as const };
+  }
 
   const { data: commissions } = await supabase
     .from("referral_commissions")
@@ -258,6 +262,27 @@ export async function markAgentNotificationRead(id:string) {
   return error?{error:error.message}:{success:true as const};
 }
 
+/** Validate a supplied code before creating the student account. */
+export async function validateReferralCodeForSignup(referralCode: string | null | undefined) {
+  const code = (referralCode || "").trim().toUpperCase();
+  if (!code) return { valid: true as const, code: null };
+  const admin = adminOrUser();
+  if (!admin) return { valid: false as const, error: "Referral validation is temporarily unavailable. Please try again." };
+  const settings = await getReferralSettings();
+  if (!settings.enabled) return { valid: false as const, error: "The referral programme is currently unavailable." };
+  const { data, error } = await admin
+    .from("referral_profiles")
+    .select("user_id, account_type, status")
+    .eq("referral_code", code)
+    .maybeSingle();
+  if (error) return { valid: false as const, error: `Could not validate referral code: ${error.message}` };
+  const accountEnabled = data?.account_type === "agent" ? settings.agentsEnabled : data?.account_type === "student" ? settings.studentsEnabled : false;
+  if (!data || data.status !== "active" || !accountEnabled) {
+    return { valid: false as const, error: "That referral code is invalid, inactive or not currently enabled. Check the code with the person who referred you." };
+  }
+  return { valid: true as const, code };
+}
+
 /**
  * Attribute a new student registration to a referral code (server-side).
  * Idempotent on referred_user_id unique constraint.
@@ -266,30 +291,30 @@ export async function attributeReferralOnSignup(
   referredUserId: string,
   referralCode: string | null | undefined
 ) {
-  if (!referralCode || !referralCode.trim()) return;
-  const code = referralCode.trim().toUpperCase();
+  const validation = await validateReferralCodeForSignup(referralCode);
+  if (!validation.valid || !validation.code) return;
+  const code = validation.code;
   const admin = adminOrUser();
-  if (!admin) return;
+  if (!admin) throw new Error("Referral database access is unavailable.");
 
-  const { data: refProfile } = await admin
+  const { data: refProfile, error: lookupError } = await admin
     .from("referral_profiles")
     .select("user_id, status, account_type")
     .eq("referral_code", code)
     .maybeSingle();
+  if (lookupError) throw new Error(`Could not load referral owner: ${lookupError.message}`);
+  if (!refProfile || refProfile.status !== "active") throw new Error("Referral code is no longer active.");
+  if (refProfile.user_id === referredUserId) throw new Error("You cannot use your own referral code.");
 
-  if (!refProfile || refProfile.status !== "active") return;
-  if (refProfile.user_id === referredUserId) return;
-
-  const settings = await getReferralSettings();
-  if (!settings.enabled) return;
-
-  await admin.from("referrals").insert({
+  const { error: insertError } = await admin.from("referrals").insert({
     referrer_user_id: refProfile.user_id,
     referred_user_id: referredUserId,
     referral_code: code,
     status: "registered",
   });
-  // Unique constraint ignores duplicates
+  if (insertError && insertError.code !== "23505") {
+    throw new Error(`Could not save referral attribution: ${insertError.message}`);
+  }
 }
 
 /**

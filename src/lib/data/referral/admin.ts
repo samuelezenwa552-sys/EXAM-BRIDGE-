@@ -1,12 +1,9 @@
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function client() {
-  try {
-    return createAdminClient();
-  } catch {
-    return null;
-  }
+  // Admin referral data contains private applicant and banking information.
+  // Never silently fall back to a normal user client here.
+  return createAdminClient();
 }
 
 export async function listReferralProfiles(filter?: {
@@ -14,7 +11,7 @@ export async function listReferralProfiles(filter?: {
   status?: string;
   state?: string;
 }) {
-  const admin = client() || (await createClient());
+  const admin = client();
   let q = admin
     .from("referral_profiles")
     .select(
@@ -25,37 +22,43 @@ export async function listReferralProfiles(filter?: {
   if (filter?.accountType) q = q.eq("account_type", filter.accountType);
   if (filter?.status) q = q.eq("status", filter.status);
   if (filter?.state) q = q.eq("state", filter.state);
-  const { data } = await q;
+  const { data, error } = await q;
+  if (error) throw new Error(`Could not load agent applications: ${error.message}`);
   return data || [];
 }
 
 export async function getReferrerAdminDetail(userId: string) {
-  const admin = client() || (await createClient());
-  const { data: profile } = await admin
+  const admin = client();
+  const { data: profile, error: profileError } = await admin
     .from("referral_profiles")
     .select("*, profiles:user_id(full_name, email, phone, role, created_at)")
     .eq("user_id", userId)
     .maybeSingle();
-  const { data: commissions } = await admin
+  if (profileError) throw new Error(`Could not load agent profile: ${profileError.message}`);
+  const { data: commissions, error: commissionsError } = await admin
     .from("referral_commissions")
     .select("*")
     .eq("referrer_user_id", userId)
     .order("created_at", { ascending: false });
-  const { data: referrals } = await admin
+  if (commissionsError) throw new Error(`Could not load agent commissions: ${commissionsError.message}`);
+  const { data: referrals, error: referralsError } = await admin
     .from("referrals")
     .select("*, student:referred_user_id(full_name, email, phone)")
     .eq("referrer_user_id", userId)
     .order("created_at", { ascending: false });
-  const { data: bankRequests } = await admin
+  if (referralsError) throw new Error(`Could not load referred students: ${referralsError.message}`);
+  const { data: bankRequests, error: bankRequestsError } = await admin
     .from("referral_bank_change_requests")
     .select("*")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
-  const { data: payouts } = await admin
+  if (bankRequestsError) throw new Error(`Could not load bank requests: ${bankRequestsError.message}`);
+  const { data: payouts, error: payoutsError } = await admin
     .from("referral_payouts")
     .select("*")
     .eq("recipient_user_id", userId)
     .order("created_at", { ascending: false });
+  if (payoutsError) throw new Error(`Could not load payouts: ${payoutsError.message}`);
   const unpaid = (commissions || []).filter((c) => c.status === "unpaid");
   return {
     profile,
@@ -68,7 +71,7 @@ export async function getReferrerAdminDetail(userId: string) {
 }
 
 export async function listPayouts() {
-  const admin = client() || (await createClient());
+  const admin = client();
   const { data } = await admin
     .from("referral_payouts")
     .select("*, profiles:recipient_user_id(full_name, email)")
@@ -78,7 +81,7 @@ export async function listPayouts() {
 }
 
 export async function referralAdminStats() {
-  const admin = client() || (await createClient());
+  const admin = client();
   const [profiles, commissions, payouts, pendingAgents, activeAgents, suspendedAgents, agentProfiles] = await Promise.all([
     admin.from("referral_profiles").select("user_id", { count: "exact", head: true }),
     admin.from("referral_commissions").select("amount_kobo, status"),

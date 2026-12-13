@@ -83,12 +83,13 @@ export default async function AdminReferralsPage({
                 const prof = p.profiles as
                   | { full_name?: string; email?: string }
                   | null;
+                const applicantName = [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(" ");
                 return (
                   <tr key={String(p.user_id)} className="border-t border-border">
                     <td className="p-3">
-                      <p className="font-medium">
-                        {prof?.full_name || "—"}
-                      </p>
+                      <Link href={`/admin/referrals/${p.user_id}`} className="font-medium text-primary hover:underline">
+                        {prof?.full_name || applicantName || "Open applicant"}
+                      </Link>
                       <p className="text-xs text-text-muted">{prof?.email}</p>
                     </td>
                     <td className="p-3">{String(p.state || "—")}</td>
@@ -100,9 +101,9 @@ export default async function AdminReferralsPage({
                     <td className="p-3 space-y-1">
                       <Link
                         href={`/admin/referrals/${p.user_id}`}
-                        className="text-primary text-xs font-medium"
+                        className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
                       >
-                        Open
+                        View application
                       </Link>
                       {p.account_type === "agent" && (
                         <AgentStatusButtons userId={String(p.user_id)} />

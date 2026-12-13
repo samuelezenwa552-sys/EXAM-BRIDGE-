@@ -8,9 +8,9 @@ import { useToast } from "@/components/ui/Toast";
 type AgentStatus = "active" | "rejected" | "suspended";
 
 const LABELS: Record<AgentStatus, string> = {
-  active: "active",
-  rejected: "rejected",
-  suspended: "suspended",
+  active: "Approve agent",
+  rejected: "Reject application",
+  suspended: "Suspend agent",
 };
 
 const SUCCESS_MESSAGES: Record<AgentStatus, string> = {
@@ -64,7 +64,7 @@ export default function AgentStatusButtons({ userId }: { userId: string }) {
           type="button"
           disabled={pending}
           aria-busy={pending && activeAction === status}
-          className="text-[10px] px-1.5 py-0.5 rounded border border-border capitalize disabled:opacity-50 disabled:cursor-not-allowed hover:bg-page"
+          className={`text-[11px] px-2.5 py-1.5 rounded-lg border font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-page ${status === "active" ? "border-green-300 text-green-800 bg-green-50" : status === "rejected" ? "border-red-200 text-red-700" : "border-border text-text-secondary"}`}
           onClick={() => void handleStatus(status)}
         >
           {pending && activeAction === status ? "…" : LABELS[status]}

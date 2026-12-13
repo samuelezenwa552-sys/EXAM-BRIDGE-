@@ -16,5 +16,16 @@ export default async function AgentDashboardPage(){
   {d.profile.status!=="active"&&<div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{d.profile.status==="pending"?"Your agent application is awaiting administrator approval. Referral activity and withdrawals are locked until approval.":`Your agent account is ${d.profile.status}. Active referral privileges are unavailable.`} {d.profile.review_note||""}</div>}
   <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{cards.map(([label,value])=><div key={String(label)} className="rounded-2xl border border-border bg-surface p-4"><p className="text-xs text-text-muted">{label}</p><p className="mt-2 text-xl font-bold text-text-primary">{value}</p></div>)}</div>
   <div className="grid gap-3 sm:grid-cols-2"><Link href="/agent/link" className="rounded-2xl border border-border bg-surface p-4 font-semibold text-primary">View and share referral link →</Link><Link href="/agent/withdrawals" className="rounded-2xl border border-border bg-surface p-4 font-semibold text-primary">Manage withdrawals →</Link></div>
+  <section className="rounded-2xl border border-border bg-surface p-4 md:p-5">
+   <div className="flex flex-wrap items-center justify-between gap-2">
+    <div><h2 className="font-heading text-lg font-semibold">Students referred by you</h2><p className="text-xs text-text-muted">Every student registration attributed to your referral code or link.</p></div>
+    <span className="rounded-full bg-primary-light px-3 py-1 text-xs font-semibold text-primary">{d.referrals.length} total</span>
+   </div>
+   {d.referrals.length === 0 ? <p className="py-8 text-center text-sm text-text-muted">No students have registered through your referral link or code yet.</p> : (
+    <div className="mt-3 overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-border text-left text-xs text-text-muted"><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Registration date</th><th className="py-2 pr-3">Referral code</th><th className="py-2">Status</th></tr></thead><tbody>
+     {d.referrals.map((referral) => { const student = Array.isArray(referral.student) ? referral.student[0] : referral.student; return <tr key={referral.id} className="border-b border-border/60"><td className="py-3 pr-3"><p className="font-medium">{student?.full_name || "Student account"}</p><p className="text-xs text-text-muted">{student?.email || ""}</p></td><td className="py-3 pr-3 whitespace-nowrap">{new Date(referral.created_at).toLocaleDateString("en-NG")}</td><td className="py-3 pr-3 font-mono text-xs">{referral.referral_code}</td><td className="py-3 capitalize">{referral.status === "subscribed" ? "Subscribed" : "Registered"}</td></tr>; })}
+    </tbody></table></div>
+   )}
+  </section>
  </div>;
 }

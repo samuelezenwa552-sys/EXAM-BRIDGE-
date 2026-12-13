@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import {
   attributeReferralOnSignup,
   ensureStudentReferralProfile,
+  validateReferralCodeForSignup,
 } from "@/lib/actions/referral/core";
 import { generateReferralCode } from "@/lib/data/referral/codes";
 import { getReferralSettings } from "@/lib/data/referral/settings";
@@ -32,6 +33,8 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   }
 
   const referralCode = String(formData.get("ref") || formData.get("referralCode") || "").trim();
+  const referralValidation = await validateReferralCodeForSignup(referralCode);
+  if (!referralValidation.valid) return { error: referralValidation.error };
 
   const supabase = await createClient();
   const { data: signData, error } = await supabase.auth.signUp({
@@ -56,6 +59,9 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
       await ensureStudentReferralProfile(userId);
     } catch (e) {
       console.error("post-signup referral", e);
+      if (referralCode) {
+        return { error: "Your account was created, but we could not save the referral attribution. Please contact ExamBridge support with your registration email before subscribing." };
+      }
     }
   }
   redirect("/dashboard");

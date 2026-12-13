@@ -10,7 +10,7 @@ import { NIGERIA_STATES } from "@/lib/constants/nigeria-states";
 
 export default function RegisterForm() {
   const searchParams = useSearchParams();
-  const refCode = searchParams.get("ref") || "";
+  const [refCode, setRefCode] = useState(searchParams.get("ref") || "");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -41,12 +41,26 @@ export default function RegisterForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <input type="hidden" name="ref" value={refCode} />
-      {refCode ? (
-        <p className="text-xs text-primary bg-primary-light/50 rounded-lg px-3 py-2">
-          Referral code applied: <strong>{refCode}</strong>
-        </p>
-      ) : null}
+      <div>
+        <label htmlFor="referral-code" className="block text-sm font-medium text-text-primary mb-1.5">
+          Referral code <span className="text-text-muted font-normal">(optional)</span>
+        </label>
+        <input
+          id="referral-code"
+          name="ref"
+          value={refCode}
+          onChange={(event) => setRefCode(event.target.value.toUpperCase().replace(/\s+/g, ""))}
+          placeholder="Enter agent referral code"
+          autoCapitalize="characters"
+          autoComplete="off"
+          className="w-full h-11 rounded-lg border border-border bg-surface px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+        />
+        {searchParams.get("ref") ? (
+          <p className="text-xs text-primary mt-1">Referral link detected. You can edit the code if needed.</p>
+        ) : (
+          <p className="text-xs text-text-muted mt-1">If an agent referred you, enter their code here.</p>
+        )}
+      </div>
       {error && (
         <div className="p-3 rounded-xl bg-red-50 text-error text-sm">{error}</div>
       )}

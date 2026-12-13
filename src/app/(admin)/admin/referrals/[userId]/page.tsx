@@ -28,7 +28,7 @@ export default async function AdminReferrerDetailPage({
       </Link>
       <div>
         <h1 className="font-heading text-2xl font-bold">
-          {prof?.full_name || "Referrer"}
+          {prof?.full_name || [detail.profile.first_name, detail.profile.middle_name, detail.profile.last_name].filter(Boolean).join(" ") || "Agent applicant"}
         </h1>
         <p className="text-sm text-text-secondary">
           {prof?.email} · {prof?.phone || "no phone"}
@@ -36,7 +36,9 @@ export default async function AdminReferrerDetailPage({
         <p className="text-xs text-text-muted mt-1 capitalize">
           {detail.profile.account_type} · {detail.profile.status} · {detail.profile.referral_code}
         </p>
+        <p className="text-xs text-text-muted">Applicant: {[detail.profile.first_name, detail.profile.middle_name, detail.profile.last_name].filter(Boolean).join(" ") || prof?.full_name || "—"}</p>
         <p className="text-xs text-text-muted">State: {detail.profile.state || "—"} · Registered: {detail.profile.created_at ? new Date(detail.profile.created_at).toLocaleDateString("en-NG") : "—"}</p>
+        <p className="text-xs text-text-muted">Application review: {detail.profile.status === "pending" ? "Awaiting your decision" : `Previously reviewed as ${detail.profile.status}`}</p>
         <p className="break-all text-xs text-primary">Referral link: {referralLink(String(detail.profile.referral_code))}</p>
         {detail.profile.account_type === "agent" ? <div className="mt-2"><AgentStatusButtons userId={userId} /></div> : null}
       </div>
