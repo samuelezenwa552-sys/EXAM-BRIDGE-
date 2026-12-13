@@ -70,37 +70,11 @@ export async function getMyReferralDashboard() {
   }
   if (!profile) return { error: "Referral programme unavailable" as const };
 
-  // Do not use a PostgREST embedded relationship here. Some existing ExamBridge
-  // databases have the referral columns but do not expose the FK relationship
-  // in PostgREST's schema cache. Fetch the referral rows first, then resolve the
-  // referred profile records by their IDs.
-  const { data: referralRows, error: referralsError } = await supabase
+  const { data: referrals } = await supabase
     .from("referrals")
     .select("id, referred_user_id, status, created_at, referral_code")
     .eq("referrer_user_id", user.id)
     .order("created_at", { ascending: false });
-  if (referralsError) {
-    console.error("getMyReferralDashboard referrals", referralsError.message);
-    return { error: `Could not load your referred students: ${referralsError.message}` as const };
-  }
-
-  const referredUserIds = [...new Set((referralRows || []).map((row) => row.referred_user_id).filter(Boolean))];
-  const profileReader = adminOrUser() || supabase;
-  const { data: referredProfiles, error: referredProfilesError } = referredUserIds.length
-    ? await profileReader
-        .from("profiles")
-        .select("id, full_name, email, phone")
-        .in("id", referredUserIds)
-    : { data: [], error: null };
-  if (referredProfilesError) {
-    console.error("getMyReferralDashboard referred profiles", referredProfilesError.message);
-    return { error: `Could not load referred student details: ${referredProfilesError.message}` as const };
-  }
-  const referredProfileById = new Map((referredProfiles || []).map((student) => [student.id, student]));
-  const referrals = (referralRows || []).map((row) => ({
-    ...row,
-    student: referredProfileById.get(row.referred_user_id) || null,
-  }));
 
   const { data: commissions } = await supabase
     .from("referral_commissions")
@@ -139,14 +113,14 @@ export async function getMyReferralDashboard() {
     withdrawals: withdrawals || [],
     stats: {
       totalReferred: (referrals || []).length,
-      successful: new Set((commissions || []).map((c) => c.referred_user_id)).size,
-      paidStudents: new Set((commissions || []).filter((c) => c.status === "paid").map((c) => c.referred_user_id)).size,
-      awaitingPaymentStudents: new Set((commissions || []).filter((c) => c.status === "unpaid" || c.status === "reserved").map((c) => c.referred_user_id)).size,
+      successful: (commissions || []).length,
       pendingSubs: (referrals || []).filter((r) => r.status === "registered").length,
       unpaidKobo,
       paidKobo,
       earnedKobo,
       reservedKobo: reserved.reduce((s, c) => s + Number(c.amount_kobo || 0), 0),
+      pendingWithdrawals: (withdrawals || []).filter((w) => ["requested", "pending", "approved"].includes(String(w.status))).length,
+      awaitingCommissionStudents: unpaid.length,
     },
     settings,
   };
@@ -241,68 +215,14 @@ export async function requestWithdrawal(note?: string) {
     return { error: "Only approved active agents/referrers can request withdrawals" };
   }
 
-  const { error } = await supabase.rpc("request_agent_withdrawal", { p_note: note || null });
+  const { error } = await supabase.from("referral_withdrawal_requests").insert({
+    user_id: user.id,
+    amount_kobo: dash.stats.unpaidKobo,
+    status: "requested",
+    note: note || null,
+  });
   if (error) return { error: error.message };
   return { success: true as const };
-}
-
-
-export async function submitAgentBankChange(input: {bankName:string; accountNumber:string; accountName:string; reason?:string}) {
-  const supabase=await createClient();
-  const {data:{user}}=await supabase.auth.getUser();
-  if(!user) return {error:"Not signed in"};
-  const bankName=input.bankName.trim(), accountName=input.accountName.trim(), accountNumber=input.accountNumber.trim();
-  if(!bankName||!accountName||!/^\d{10}$/.test(accountNumber)) return {error:"Enter a bank name, account name and valid 10-digit Nigerian account number."};
-  const admin=adminOrUser();
-  if(!admin) return {error:"Server configuration unavailable."};
-  const {data:agent}=await admin.from("referral_profiles").select("status,account_type").eq("user_id",user.id).maybeSingle();
-  if(!agent||agent.account_type!=="agent"||agent.status!=="active") return {error:"Only approved active agents can change bank details."};
-  const {data:pending}=await admin.from("referral_bank_change_requests").select("id").eq("user_id",user.id).eq("status","pending").maybeSingle();
-  if(pending) return {error:"You already have a pending bank-change request."};
-  const {error}=await admin.from("referral_bank_change_requests").insert({user_id:user.id,proposed_bank_name:bankName,proposed_account_number:accountNumber,proposed_account_name:accountName,reason:input.reason?.trim()||null,status:"pending"});
-  return error?{error:error.message}:{success:true as const};
-}
-
-
-export async function updateAgentPhone(phoneInput:string) {
-  const phone=phoneInput.trim();
-  if(!/^\+?[0-9][0-9\s\-()]{7,18}$/.test(phone)) return {error:"Enter a valid phone number."};
-  const supabase=await createClient();
-  const {data:{user}}=await supabase.auth.getUser();
-  if(!user) return {error:"Not signed in"};
-  const {error}=await supabase.from("profiles").update({phone}).eq("id",user.id);
-  if(error) return {error:error.message};
-  await supabase.auth.updateUser({data:{phone}});
-  return {success:true as const};
-}
-
-export async function markAgentNotificationRead(id:string) {
-  const supabase=await createClient();
-  const {data:{user}}=await supabase.auth.getUser();
-  if(!user) return {error:"Not signed in"};
-  const {error}=await supabase.from("notifications").update({read:true}).eq("id",id).eq("student_id",user.id);
-  return error?{error:error.message}:{success:true as const};
-}
-
-/** Validate a supplied code before creating the student account. */
-export async function validateReferralCodeForSignup(referralCode: string | null | undefined) {
-  const code = (referralCode || "").trim().toUpperCase();
-  if (!code) return { valid: true as const, code: null };
-  const admin = adminOrUser();
-  if (!admin) return { valid: false as const, error: "Referral validation is temporarily unavailable. Please try again." };
-  const settings = await getReferralSettings();
-  if (!settings.enabled) return { valid: false as const, error: "The referral programme is currently unavailable." };
-  const { data, error } = await admin
-    .from("referral_profiles")
-    .select("user_id, account_type, status")
-    .eq("referral_code", code)
-    .maybeSingle();
-  if (error) return { valid: false as const, error: `Could not validate referral code: ${error.message}` };
-  const accountEnabled = data?.account_type === "agent" ? settings.agentsEnabled : data?.account_type === "student" ? settings.studentsEnabled : false;
-  if (!data || data.status !== "active" || !accountEnabled) {
-    return { valid: false as const, error: "That referral code is invalid, inactive or not currently enabled. Check the code with the person who referred you." };
-  }
-  return { valid: true as const, code };
 }
 
 /**
@@ -313,35 +233,39 @@ export async function attributeReferralOnSignup(
   referredUserId: string,
   referralCode: string | null | undefined
 ) {
-  const validation = await validateReferralCodeForSignup(referralCode);
-  if (!validation.valid || !validation.code) return;
-  const code = validation.code;
+  if (!referralCode || !referralCode.trim()) return;
+  const code = referralCode.trim().toUpperCase();
   const admin = adminOrUser();
-  if (!admin) throw new Error("Referral database access is unavailable.");
+  if (!admin) return;
 
   const { data: refProfile, error: lookupError } = await admin
     .from("referral_profiles")
-    .select("user_id, status, account_type")
+    .select("user_id, status, account_type, referral_code")
     .eq("referral_code", code)
     .maybeSingle();
-  if (lookupError) throw new Error(`Could not load referral owner: ${lookupError.message}`);
-  if (!refProfile || refProfile.status !== "active") throw new Error("Referral code is no longer active.");
-  if (refProfile.user_id === referredUserId) throw new Error("You cannot use your own referral code.");
 
-  const { error: insertError } = await admin.from("referrals").insert({
+  if (lookupError) {
+    console.error("Referral code lookup failed", lookupError.message);
+    return;
+  }
+  if (!refProfile || refProfile.status !== "active") return;
+  if (refProfile.user_id === referredUserId) return;
+
+  const settings = await getReferralSettings();
+  if (!settings.enabled) return;
+
+  const { error: insertError } = await admin.from("referrals").upsert({
     referrer_user_id: refProfile.user_id,
     referred_user_id: referredUserId,
     referral_code: code,
     status: "registered",
-  });
-  if (insertError && insertError.code !== "23505") {
-    throw new Error(`Could not save referral attribution: ${insertError.message}`);
-  }
+  }, { onConflict: "referred_user_id", ignoreDuplicates: true });
+  if (insertError) console.error("Referral attribution failed", insertError.message);
 }
 
 /**
  * Credit commission after first approved subscription payment.
- * Idempotent per payment. Repeat subscription commission is admin-controlled and OFF by default.
+ * Idempotent via unique(payment_id) and unique(referred_user_id).
  */
 export async function creditCommissionForApprovedPayment(payment: {
   id: string;
@@ -355,19 +279,6 @@ export async function creditCommissionForApprovedPayment(payment: {
 
   const amountKobo = nairaToKobo(settings.commissionNaira);
   if (amountKobo <= 0) return { credited: false, reason: "zero_amount" };
-
-  // By default, only the first confirmed subscription payment earns commission.
-  // Renewals are ignored unless the admin explicitly enables repeat commissions.
-  const { data: previousCommission } = await admin
-    .from("referral_commissions")
-    .select("id")
-    .eq("referred_user_id", payment.student_id)
-    .limit(1)
-    .maybeSingle();
-  const isFirstSubscription = !previousCommission;
-  if (!isFirstSubscription && !settings.repeatSubscriptionCommissionEnabled) {
-    return { credited: false, reason: "first_subscription_only" };
-  }
 
   const { data: referral } = await admin
     .from("referrals")
@@ -394,7 +305,6 @@ export async function creditCommissionForApprovedPayment(payment: {
       referred_user_id: payment.student_id,
       payment_id: payment.id,
       referral_id: referral.id,
-      is_first_subscription: isFirstSubscription,
       amount_kobo: amountKobo,
       status: "unpaid",
     })
@@ -431,4 +341,23 @@ export async function creditCommissionForApprovedPayment(payment: {
   });
 
   return { credited: true as const, commissionId: inserted?.id };
+}
+
+
+/** Create a short-lived receipt URL for the signed-in payout recipient only. */
+export async function getMyPayoutReceiptUrl(payoutId: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" as const };
+  const admin = adminOrUser();
+  if (!admin) return { error: "Receipt service unavailable" as const };
+  const { data: payout, error } = await admin.from("referral_payouts")
+    .select("recipient_user_id, receipt_path, status").eq("id", payoutId).maybeSingle();
+  if (error || !payout) return { error: "Payout not found" as const };
+  if (payout.recipient_user_id !== user.id) return { error: "Not authorised" as const };
+  if (!payout.receipt_path) return { error: "No receipt uploaded yet" as const };
+  const { data, error: signError } = await admin.storage.from("referral-receipts")
+    .createSignedUrl(payout.receipt_path, 300);
+  if (signError || !data?.signedUrl) return { error: signError?.message || "Could not open receipt" as const };
+  return { url: data.signedUrl };
 }

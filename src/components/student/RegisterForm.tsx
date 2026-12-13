@@ -10,7 +10,7 @@ import { NIGERIA_STATES } from "@/lib/constants/nigeria-states";
 
 export default function RegisterForm() {
   const searchParams = useSearchParams();
-  const [refCode, setRefCode] = useState(searchParams.get("ref") || "");
+  const refCode = searchParams.get("ref") || "";
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -41,26 +41,14 @@ export default function RegisterForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label htmlFor="referral-code" className="block text-sm font-medium text-text-primary mb-1.5">
-          Referral code <span className="text-text-muted font-normal">(optional)</span>
-        </label>
-        <input
-          id="referral-code"
-          name="ref"
-          value={refCode}
-          onChange={(event) => setRefCode(event.target.value.toUpperCase().replace(/\s+/g, ""))}
-          placeholder="Enter agent referral code"
-          autoCapitalize="characters"
-          autoComplete="off"
-          className="w-full h-11 rounded-lg border border-border bg-surface px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
-        />
-        {searchParams.get("ref") ? (
-          <p className="text-xs text-primary mt-1">Referral link detected. You can edit the code if needed.</p>
-        ) : (
-          <p className="text-xs text-text-muted mt-1">If an agent referred you, enter their code here.</p>
-        )}
-      </div>
+      <input type="hidden" name="ref" value={refCode} />
+      {refCode ? (
+        <div className="rounded-lg border border-primary/30 bg-primary-light/50 px-3 py-3 space-y-1">
+          <label className="block text-xs font-medium text-text-secondary">Agent referral code</label>
+          <input aria-label="Applied agent referral code" value={refCode} readOnly className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm font-semibold text-primary" />
+          <p className="text-xs text-text-secondary">This code will be attached to your account when you register.</p>
+        </div>
+      ) : null}
       {error && (
         <div className="p-3 rounded-xl bg-red-50 text-error text-sm">{error}</div>
       )}

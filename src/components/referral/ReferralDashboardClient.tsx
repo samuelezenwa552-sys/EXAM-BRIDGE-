@@ -8,6 +8,7 @@ import {
 import { formatNaira } from "@/lib/data/referral/money";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import PayoutReceiptLink from "@/components/referral/PayoutReceiptLink";
 
 type Props = {
   data: {
@@ -27,6 +28,8 @@ type Props = {
       unpaidKobo: number;
       paidKobo: number;
       earnedKobo: number;
+      pendingWithdrawals: number;
+      awaitingCommissionStudents: number;
     };
     referrals: Array<{ id: string; status: string; created_at: string }>;
     commissions: Array<{
@@ -42,6 +45,7 @@ type Props = {
       status: string;
       completed_at?: string | null;
       transaction_ref?: string | null;
+      receipt_path?: string | null;
     }>;
     withdrawals: Array<{
       id: string;
@@ -83,14 +87,10 @@ export default function ReferralDashboardClient({ data }: Props) {
 
   return (
     <div className="space-y-6 p-4 md:p-6 max-w-3xl mx-auto">
-      <div>
-        <h1 className="font-heading text-2xl font-bold text-text-primary">
-          Referrals
-        </h1>
-        <p className="text-sm text-text-secondary mt-1">
-          Earn ₦{data.settings.commissionNaira} for every student who registers
-          with your link and gets their first subscription approved.
-        </p>
+      <div className="rounded-2xl border border-border bg-surface p-4">
+        <p className="text-xs uppercase tracking-wide text-text-muted">Agent workspace</p>
+        <h1 className="font-heading text-2xl font-bold text-text-primary">Agent dashboard</h1>
+        <p className="text-sm text-text-secondary mt-1">Earn ₦{data.settings.commissionNaira} when a student you refer completes their first approved subscription.</p>
       </div>
 
       <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
@@ -113,12 +113,10 @@ export default function ReferralDashboardClient({ data }: Props) {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {[
-          { label: "Referred", value: data.stats.totalReferred },
-          { label: "Successful", value: data.stats.successful },
-          { label: "Pending sub", value: data.stats.pendingSubs },
-          { label: "Earned", value: formatNaira(data.stats.earnedKobo) },
-          { label: "Unpaid", value: formatNaira(data.stats.unpaidKobo) },
-          { label: "Paid", value: formatNaira(data.stats.paidKobo) },
+          { label: "Students referred", value: data.stats.totalReferred },
+          { label: "Pending withdrawals", value: data.stats.pendingWithdrawals },
+          { label: "Total paid", value: formatNaira(data.stats.paidKobo) },
+          { label: "Students awaiting commission", value: data.stats.awaitingCommissionStudents },
         ].map((s) => (
           <div
             key={s.label}
@@ -224,6 +222,7 @@ export default function ReferralDashboardClient({ data }: Props) {
                   {p.status}
                   {p.transaction_ref ? ` · ${p.transaction_ref}` : ""}
                 </p>
+                {p.status === "paid" && <PayoutReceiptLink payoutId={p.id} />}
               </li>
             ))}
           </ul>
