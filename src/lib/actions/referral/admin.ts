@@ -199,6 +199,12 @@ export async function cancelPayout(payoutId: string) {
     .update({ status: "cancelled" })
     .eq("id", payoutId);
 
+  await admin
+    .from("referral_withdrawal_requests")
+    .update({ status: "requested", payout_id: null, reviewed_by: null, reviewed_at: null })
+    .eq("payout_id", payoutId)
+    .eq("status", "approved");
+
   await audit(admin, auth.userId!, "payout_cancelled", "referral_payout", payoutId, {});
   revalidatePath("/admin/referrals");
   return { success: true as const };

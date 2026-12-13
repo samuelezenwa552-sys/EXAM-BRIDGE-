@@ -31,14 +31,15 @@ export async function listReferralProfiles(filter?: { accountType?: string; stat
 
 export async function getReferrerAdminDetail(userId: string) {
   const db = client() || await createClient();
-  const [profileResult, commissionsResult, referralsResult, payoutsResult, bankResult] = await Promise.all([
+  const [profileResult, commissionsResult, referralsResult, payoutsResult, bankResult, withdrawalsResult] = await Promise.all([
     db.from("referral_profiles").select("*").eq("user_id", userId).maybeSingle(),
     db.from("referral_commissions").select("*").eq("referrer_user_id", userId).order("created_at", { ascending: false }),
     db.from("referrals").select("*").eq("referrer_user_id", userId).order("created_at", { ascending: false }),
     db.from("referral_payouts").select("*").eq("recipient_user_id", userId).order("created_at", { ascending: false }),
     db.from("referral_bank_change_requests").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
+    db.from("referral_withdrawal_requests").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
   ]);
-  for (const result of [profileResult, commissionsResult, referralsResult, payoutsResult, bankResult]) {
+  for (const result of [profileResult, commissionsResult, referralsResult, payoutsResult, bankResult, withdrawalsResult]) {
     if (result.error) throw new Error(result.error.message);
   }
   const referrals = referralsResult.data || [];
@@ -53,6 +54,8 @@ export async function getReferrerAdminDetail(userId: string) {
     commissions,
     referrals: referrals.map((r) => ({ ...r, student: profiles.get(String(r.referred_user_id)) || null })),
     payouts: payoutsResult.data || [],
+    withdrawals: withdrawalsResult.data || [],
+    pendingPayouts: (payoutsResult.data || []).filter((p) => ["awaiting_transfer", "processing"].includes(String(p.status))),
     bankRequests: bankResult.data || [],
     unpaid: commissions.filter((c) => c.status === "unpaid").map((c) => {
       const student = profiles.get(String(c.referred_user_id));

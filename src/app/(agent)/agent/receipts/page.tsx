@@ -16,6 +16,7 @@ type PayoutRow = {
   status: string;
   receipt_path: string;
   paid_at: string | null;
+  transaction_ref?: string | null;
   created_at: string;
   items?: PayoutItem[];
 };
@@ -27,7 +28,7 @@ export default async function AgentReceiptsPage() {
 
   const { data } = await supabase
     .from("referral_payouts")
-    .select("id,reference,amount_kobo,status,receipt_path,paid_at,created_at,items:referral_payout_items(commission:referral_commissions(referred_user_id))")
+    .select("id,reference,amount_kobo,status,receipt_path,paid_at,transaction_ref,created_at,items:referral_payout_items(commission:referral_commissions(referred_user_id))")
     .eq("recipient_user_id", user.id)
     .not("receipt_path", "is", null)
     .order("created_at", { ascending: false });
@@ -39,9 +40,9 @@ export default async function AgentReceiptsPage() {
       .filter((id): id is string => Boolean(id)))
   ));
   const { data: students } = studentIds.length
-    ? await supabase.from("profiles").select("id,full_name").in("id", studentIds)
+    ? await supabase.from("profiles").select("id,full_name,email").in("id", studentIds)
     : { data: [] };
-  const names = new Map((students || []).map((student) => [student.id, student.full_name]));
+  const studentMap = new Map((students || []).map((student) => [student.id, student]));
 
   const receipts = await Promise.all(rows.map(async (row) => {
     const { data: signed } = await supabase.storage
@@ -49,7 +50,8 @@ export default async function AgentReceiptsPage() {
       .createSignedUrl(row.receipt_path, 300);
     const included = (row.items || []).map((item) => {
       const studentId = item.commission?.referred_user_id;
-      return studentId ? names.get(studentId) || "Referred student" : "Referred student";
+      const student = studentId ? studentMap.get(studentId) : null;
+      return { id: studentId || "", name: student?.full_name || student?.email || "Referred student", email: student?.email || "" };
     });
     return { ...row, url: signed?.signedUrl || null, included };
   }));
@@ -65,7 +67,9 @@ export default async function AgentReceiptsPage() {
           <div className="min-w-0">
             <b>{receipt.reference || "Payout"}</b>
             <p className="text-text-muted">{formatNaira(receipt.amount_kobo)} · {receipt.paid_at ? new Date(receipt.paid_at).toLocaleDateString("en-NG") : ""}</p>
-            <p className="mt-1 text-xs text-text-secondary">Students covered: {receipt.included.join(", ") || "Details unavailable"}</p>
+            <p className="mt-1 text-xs text-text-secondary">Students covered:</p>
+            <ul className="mt-1 space-y-1 text-xs text-text-secondary">{receipt.included.map((student) => <li key={student.id} className="break-all"><b>{student.name}</b> · ID: <span className="font-mono">{student.id}</span>{student.email && <span> · {student.email}</span>}</li>)}</ul>
+            {receipt.transaction_ref && <p className="mt-2 text-xs text-text-muted">Bank transaction reference: {receipt.transaction_ref}</p>}
           </div>
           {receipt.url ? <Link className="font-semibold text-primary" href={receipt.url} target="_blank">Open receipt</Link> : <span className="text-text-muted">Receipt unavailable</span>}
         </div>

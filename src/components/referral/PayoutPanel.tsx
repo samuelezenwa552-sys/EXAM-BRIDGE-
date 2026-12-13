@@ -19,13 +19,48 @@ type Unpaid = {
   created_at: string;
 };
 
-export default function PayoutPanel({
-  userId,
-  unpaid,
-}: {
-  userId: string;
-  unpaid: Unpaid[];
-}) {
+
+function PendingPayoutCard({ payout }: { payout: { id: string; reference: string | null; amount_kobo: number; status: string; created_at: string } }) {
+  const [pending, start] = useTransition();
+  const [txRef, setTxRef] = useState("");
+  const [receiptPath, setReceiptPath] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [msg, setMsg] = useState("");
+  return <div className="rounded-xl border border-amber-300 bg-amber-50/50 p-3 space-y-3">
+    <div className="flex flex-wrap justify-between gap-2 text-sm">
+      <div><b>{payout.reference || "Payout"}</b><p className="text-xs text-text-muted">Prepared {new Date(payout.created_at).toLocaleString("en-NG")}</p></div>
+      <div className="text-right"><b>{formatNaira(payout.amount_kobo)}</b><p className="text-xs capitalize text-amber-700">{payout.status.replaceAll("_", " ")}</p></div>
+    </div>
+    <p className="text-xs text-text-secondary">This payout is reserved, not yet paid. Upload the bank transfer receipt after making the transfer.</p>
+    <Input label="Bank transaction reference" value={txRef} onChange={(e) => setTxRef(e.target.value)} />
+    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => {
+      const file=e.target.files?.[0]; if(!file) return;
+      if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)){setMsg("Upload a JPG, PNG, WEBP or PDF receipt.");e.currentTarget.value="";return;}
+      if(file.size>10*1024*1024){setMsg("Receipt must be 10 MB or smaller.");e.currentTarget.value="";return;}
+      setUploading(true); void (async()=>{try{
+        const meta=await getPayoutReceiptUploadUrl(payout.id,file.type);
+        if("error" in meta){setMsg(meta.error||"Could not create upload URL");return;}
+        const put=await fetch(meta.signedUrl,{method:"PUT",headers:{"Content-Type":file.type},body:file});
+        if(!put.ok){setMsg("Receipt upload failed. Please try again.");return;}
+        setReceiptPath(meta.path);setMsg("Receipt uploaded and verified. Complete payment is now available.");
+      }catch{setMsg("Receipt upload failed. Check your connection and try again.");}finally{setUploading(false);}})();
+    }} />
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" disabled={pending||uploading||!receiptPath||!txRef.trim()} onClick={()=>start(async()=>{
+        const r=await completePayout({payoutId:payout.id,receiptPath:receiptPath!,transactionRef:txRef.trim()});
+        setMsg(r.error||"Payment completed. The agent can now view the receipt.");
+        if(!r.error) window.location.reload();
+      })}>Approve / complete payment</Button>
+      <Button type="button" variant="secondary" disabled={pending||uploading} onClick={()=>start(async()=>{
+        const r=await cancelPayout(payout.id);setMsg(r.error||"Payout cancelled; commissions released.");
+        if(!r.error)window.location.reload();
+      })}>Cancel payout</Button>
+    </div>
+    {msg&&<p className="text-xs text-text-secondary">{msg}</p>}
+  </div>;
+}
+
+export default function PayoutPanel({ userId, unpaid, pendingPayouts = [] }: { userId: string; unpaid: Unpaid[]; pendingPayouts?: { id: string; reference: string | null; amount_kobo: number; status: string; created_at: string }[] }) {
   const [selected, setSelected] = useState<string[]>(() => unpaid.map((u) => u.id));
   const [pending, start] = useTransition();
   const [payoutId, setPayoutId] = useState<string | null>(null);
@@ -50,9 +85,11 @@ export default function PayoutPanel({
   }
 
   return (
-    <div className="rounded-xl border border-primary/30 bg-primary-light/30 p-4 space-y-4">
+    <div className="space-y-4">
+      {pendingPayouts.length > 0 && <section className="rounded-xl border border-border bg-surface p-4 space-y-3"><h3 className="font-semibold">Payouts awaiting bank transfer</h3>{pendingPayouts.map((p) => <PendingPayoutCard key={p.id} payout={p} />)}</section>}
+      <div className="rounded-xl border border-primary/30 bg-primary-light/30 p-4 space-y-4">
       <h2 className="font-heading font-bold text-primary">Pay agent commission</h2>
-      <p className="text-xs text-text-secondary">Select the students whose first subscription payment was confirmed. Registration alone and unconfirmed payments are not eligible. Already paid or reserved commissions cannot be selected.</p>
+      <p className="text-xs text-text-secondary">Process only after the agent has submitted a withdrawal request. Select all eligible students included in that requested balance. Only first confirmed subscription commissions qualify; registration alone, unconfirmed payments, paid or reserved commissions are excluded.</p>
       {unpaid.length === 0 ? (
         <p className="text-sm text-text-muted">No unpaid commissions.</p>
       ) : (
@@ -197,6 +234,7 @@ export default function PayoutPanel({
         </>
       )}
       {msg && <p className="text-sm text-text-secondary">{msg}</p>}
+      </div>
     </div>
   );
 }
