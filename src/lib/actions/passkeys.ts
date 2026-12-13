@@ -373,7 +373,9 @@ export async function finishPasskeyLogin(
   }
 
   let redirectTo = profile.role === "admin" ? "/admin/dashboard" : "/dashboard";
-  if (profile.role !== "admin") {
+  // Student-agent dual-role accounts start in the Student Dashboard.
+  // Only a distinct agent-only role starts in the Agent Dashboard.
+  if (profile.role === "agent") {
     const { data: agentProfile } = await admin
       .from("referral_profiles")
       .select("status, account_type")
@@ -381,6 +383,8 @@ export async function finishPasskeyLogin(
       .maybeSingle();
     if (agentProfile?.account_type === "agent" && agentProfile.status === "active") {
       redirectTo = "/agent/dashboard";
+    } else {
+      return { success: false, error: "Agent access is not active for this account." };
     }
   }
   return { success: true, redirectTo };

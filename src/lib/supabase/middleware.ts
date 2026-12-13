@@ -177,7 +177,9 @@ export async function updateSession(request: NextRequest) {
     u.pathname =
       profile?.role === "admin"
         ? "/admin/dashboard"
-        : "/dashboard";
+        : profile?.role === "agent"
+          ? "/agent/dashboard"
+          : "/dashboard";
     return NextResponse.redirect(u);
   }
 

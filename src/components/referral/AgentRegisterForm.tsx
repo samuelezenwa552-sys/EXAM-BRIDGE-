@@ -8,6 +8,14 @@ import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import PasswordInput from "@/components/ui/PasswordInput";
 
+const NIGERIA_STATES = [
+  "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue",
+  "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT",
+  "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi",
+  "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo",
+  "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara",
+];
+
 export default function AgentRegisterForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -62,9 +70,24 @@ export default function AgentRegisterForm() {
       <Input name="fullName" label="Full name" required />
       <Input name="email" type="email" label="Email" required />
       <Input name="phone" type="tel" label="Phone" />
-      <Input name="bankName" label="Bank name" required />
-      <Input name="accountNumber" label="Account number" required />
-      <Input name="accountName" label="Account name" required />
+      <div>
+        <label className="mb-1.5 block text-sm font-medium text-text-primary">
+          State of Origin <span className="text-error">*</span>
+        </label>
+        <select
+          name="stateOfOrigin"
+          required
+          defaultValue=""
+          className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+        >
+          <option value="" disabled>Select your state</option>
+          {NIGERIA_STATES.map((state) => (
+            <option key={state} value={state === "FCT" ? "FCT (Abuja)" : state}>
+              {state === "FCT" ? "FCT (Abuja)" : state}
+            </option>
+          ))}
+        </select>
+      </div>
       <PasswordInput name="password" label="Password" required minLength={6} />
       <PasswordInput
         name="confirmPassword"

@@ -16,7 +16,7 @@ export default function ApplyAsAgentForm({initial}:{initial?:{firstName?:string;
  <Input name="firstName" label="First name" defaultValue={initial?.firstName} required/>
  <Input name="middleName" label="Middle name (optional)" defaultValue={initial?.middleName}/>
  <Input name="lastName" label="Last name" defaultValue={initial?.lastName} required/>
- <label className="block text-sm font-medium">State<select name="state" required defaultValue={initial?.state||""} className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-3"><option value="" disabled>Select state</option>{states.map(s=><option key={s}>{s}</option>)}</select></label>
+ <label className="block text-sm font-medium">State of Origin<select name="state" required defaultValue={initial?.state||""} className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-3"><option value="" disabled>Select state</option>{states.map(s=><option key={s}>{s}</option>)}</select></label>
  <div className="flex gap-2"><Button type="submit" fullWidth disabled={loading}>{loading?"Submitting…":"Yes, Become an Agent"}</Button><Button type="button" variant="secondary" onClick={()=>router.back()}>Cancel</Button></div>
  </form>;
 }
