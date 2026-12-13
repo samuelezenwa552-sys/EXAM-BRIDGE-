@@ -149,7 +149,10 @@ export async function preparePayout(input: {
   if (!admin) return { error: "Admin client unavailable" };
   if (!input.commissionIds.length) return { error: "Select at least one commission" };
 
-  const { data: prepared, error: pErr } = await admin.rpc("referral_prepare_payout", {
+  // Call the SECURITY DEFINER RPC with the signed-in user's Supabase session.
+  // A service-role client has no auth.uid(), so the database correctly rejects it.
+  const sessionClient = await createClient();
+  const { data: prepared, error: pErr } = await sessionClient.rpc("referral_prepare_payout", {
     p_recipient_user_id: input.recipientUserId,
     p_commission_ids: input.commissionIds,
   });
@@ -238,7 +241,31 @@ export async function completePayout(input: {
   if (!input.receiptPath?.trim()) return { error: "Receipt is required" };
   if (!input.transactionRef?.trim()) return { error: "Transaction reference is required" };
 
-  const { error } = await admin.rpc("referral_complete_payout", {
+  const { data: payout, error: payoutError } = await admin
+    .from("referral_payouts")
+    .select("recipient_user_id, status")
+    .eq("id", input.payoutId)
+    .maybeSingle();
+  if (payoutError || !payout) return { error: "Payout not found. Refresh and try again." };
+  if (payout.status === "paid" || payout.status === "cancelled") {
+    return { error: `This payout is already ${payout.status}.` };
+  }
+  const expectedPrefix = `${payout.recipient_user_id}/${input.payoutId}/`;
+  if (!input.receiptPath.startsWith(expectedPrefix)) {
+    return { error: "The uploaded receipt does not belong to this payout." };
+  }
+  const receiptName = input.receiptPath.slice(expectedPrefix.length);
+  const { data: receiptFiles, error: receiptError } = await admin.storage
+    .from("referral-receipts")
+    .list(`${payout.recipient_user_id}/${input.payoutId}`);
+  if (receiptError || !receiptFiles?.some((file) => file.name === receiptName)) {
+    return { error: "Receipt upload could not be verified. Upload the receipt again before completing payment." };
+  }
+
+  // Use the authenticated session for the RPC so auth.uid() and the database
+  // admin check are evaluated against the actual administrator.
+  const sessionClient = await createClient();
+  const { error } = await sessionClient.rpc("referral_complete_payout", {
     p_payout_id: input.payoutId,
     p_receipt_path: input.receiptPath,
     p_transaction_ref: input.transactionRef.trim(),

@@ -66,8 +66,9 @@ export default function PayoutPanel({
                   checked={selected.includes(u.id)}
                   onChange={() => toggle(u.id)}
                 />
-                <span className="flex-1 truncate text-text-secondary">
-                  {u.student_label || `${u.referred_user_id.slice(0, 8)}…`}
+                <span className="min-w-0 flex-1 text-text-secondary">
+                  <span className="block truncate">{u.student_label || "Student"}</span>
+                  <span className="block truncate font-mono text-[11px] text-text-muted">ID: {u.referred_user_id}</span>
                 </span>
                 <span className="font-medium">{formatNaira(u.amount_kobo)}</span>
               </li>
@@ -117,30 +118,40 @@ export default function PayoutPanel({
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (!file || !payoutId) return;
+                  if (!(["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(file.type))) {
+                    setMsg("Upload a JPG, PNG, WEBP image or PDF receipt.");
+                    e.currentTarget.value = "";
+                    return;
+                  }
+                  if (file.size > 10 * 1024 * 1024) {
+                    setMsg("Receipt must be 10 MB or smaller.");
+                    e.currentTarget.value = "";
+                    return;
+                  }
                   setUploading(true);
                   void (async () => {
-                    const meta = await getPayoutReceiptUploadUrl(
-                      payoutId,
-                      file.type
-                    );
-                    if ("error" in meta) {
-                      setMsg(meta.error ?? "Could not create receipt upload URL");
+                    try {
+                      const meta = await getPayoutReceiptUploadUrl(payoutId, file.type);
+                      if ("error" in meta) {
+                        setMsg(meta.error ?? "Could not create receipt upload URL");
+                        return;
+                      }
+                      const put = await fetch(meta.signedUrl, {
+                        method: "PUT",
+                        headers: { "Content-Type": file.type },
+                        body: file,
+                      });
+                      if (!put.ok) {
+                        setMsg("Receipt upload failed. Please try again.");
+                        return;
+                      }
+                      setReceiptPath(meta.path);
+                      setMsg("Receipt uploaded. Complete payment is now available.");
+                    } catch {
+                      setMsg("Receipt upload failed because of a network error. Please try again.");
+                    } finally {
                       setUploading(false);
-                      return;
                     }
-                    const put = await fetch(meta.signedUrl, {
-                      method: "PUT",
-                      headers: { "Content-Type": file.type || "application/octet-stream" },
-                      body: file,
-                    });
-                    if (!put.ok) {
-                      setMsg("Receipt upload failed");
-                      setUploading(false);
-                      return;
-                    }
-                    setReceiptPath(meta.path);
-                    setUploading(false);
-                    setMsg("Receipt uploaded");
                   })();
                 }}
               />

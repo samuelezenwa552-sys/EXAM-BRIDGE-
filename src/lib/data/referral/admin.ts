@@ -42,15 +42,23 @@ export async function getReferrerAdminDetail(userId: string) {
     if (result.error) throw new Error(result.error.message);
   }
   const referrals = referralsResult.data || [];
-  const profiles = await getProfiles([userId, ...referrals.map((r) => String(r.referred_user_id))]);
   const commissions = commissionsResult.data || [];
+  const profiles = await getProfiles([
+    userId,
+    ...referrals.map((r) => String(r.referred_user_id)),
+    ...commissions.map((c) => String(c.referred_user_id)),
+  ]);
   return {
     profile: profileResult.data ? { ...profileResult.data, profiles: profiles.get(userId) || null } : null,
     commissions,
     referrals: referrals.map((r) => ({ ...r, student: profiles.get(String(r.referred_user_id)) || null })),
     payouts: payoutsResult.data || [],
     bankRequests: bankResult.data || [],
-    unpaid: commissions.filter((c) => c.status === "unpaid"),
+    unpaid: commissions.filter((c) => c.status === "unpaid").map((c) => {
+      const student = profiles.get(String(c.referred_user_id));
+      const name = String(student?.full_name || student?.email || "Student");
+      return { ...c, student_label: `${name} · ${String(c.referred_user_id).slice(0, 8)}…` };
+    }),
     stats: {
       referred: referrals.length,
       commissionCount: commissions.length,

@@ -242,14 +242,15 @@ export async function requestWithdrawal(note?: string) {
     return { error: "Only approved active agents/referrers can request withdrawals" };
   }
 
-  const { error } = await supabase.from("referral_withdrawal_requests").insert({
-    user_id: user.id,
-    amount_kobo: dash.stats.unpaidKobo,
-    status: "requested",
-    note: note || null,
+  // The database intentionally blocks direct client inserts through a restrictive
+  // RLS policy. Use the authenticated SECURITY DEFINER RPC, which validates the
+  // agent, balance and withdrawal rules atomically on the database.
+  const { data: requestId, error } = await supabase.rpc("request_agent_withdrawal", {
+    p_note: note || null,
   });
   if (error) return { error: error.message };
-  return { success: true as const };
+  if (!requestId) return { error: "The withdrawal request could not be created. Please try again." };
+  return { success: true as const, requestId: String(requestId) };
 }
 
 export async function submitAgentBankChange(input: {bankName:string; accountNumber:string; accountName:string; reason?:string}) {
