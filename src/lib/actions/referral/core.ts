@@ -70,11 +70,36 @@ export async function getMyReferralDashboard() {
   }
   if (!profile) return { error: "Referral programme unavailable" as const };
 
-  const { data: referrals } = await supabase
+  const { data: referralRows, error: referralsError } = await supabase
     .from("referrals")
     .select("id, referred_user_id, status, created_at, referral_code")
     .eq("referrer_user_id", user.id)
     .order("created_at", { ascending: false });
+
+  if (referralsError) {
+    console.error("getMyReferralDashboard referrals", referralsError.message);
+    return { error: "Could not load referred students" as const };
+  }
+
+  // Fetch profiles separately to avoid relying on PostgREST embedded relationships.
+  const referralUserIds = [...new Set((referralRows || []).map((r) => r.referred_user_id).filter(Boolean))];
+  const profileDb = adminOrUser() || supabase;
+  const { data: studentProfiles, error: studentProfilesError } = referralUserIds.length
+    ? await profileDb.from("profiles").select("id, full_name, email").in("id", referralUserIds)
+    : { data: [], error: null };
+
+  if (studentProfilesError) {
+    console.error("getMyReferralDashboard student profiles", studentProfilesError.message);
+    return { error: "Could not load referred student profiles" as const };
+  }
+
+  const studentProfileMap = new Map(
+    (studentProfiles || []).map((student) => [String(student.id), student])
+  );
+  const referrals = (referralRows || []).map((referral) => ({
+    ...referral,
+    student: studentProfileMap.get(String(referral.referred_user_id)) || null,
+  }));
 
   const { data: commissions } = await supabase
     .from("referral_commissions")
@@ -121,6 +146,8 @@ export async function getMyReferralDashboard() {
       reservedKobo: reserved.reduce((s, c) => s + Number(c.amount_kobo || 0), 0),
       pendingWithdrawals: (withdrawals || []).filter((w) => ["requested", "pending", "approved"].includes(String(w.status))).length,
       awaitingCommissionStudents: unpaid.length,
+      paidStudents: new Set(paid.map((c) => c.referred_user_id)).size,
+      awaitingPaymentStudents: new Set(unpaid.map((c) => c.referred_user_id)).size,
     },
     settings,
   };
@@ -223,6 +250,62 @@ export async function requestWithdrawal(note?: string) {
   });
   if (error) return { error: error.message };
   return { success: true as const };
+}
+
+export async function submitAgentBankChange(input: {bankName:string; accountNumber:string; accountName:string; reason?:string}) {
+  const supabase=await createClient();
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user) return {error:"Not signed in"};
+  const bankName=input.bankName.trim(), accountName=input.accountName.trim(), accountNumber=input.accountNumber.trim();
+  if(!bankName||!accountName||!/^\d{10}$/.test(accountNumber)) return {error:"Enter a bank name, account name and valid 10-digit Nigerian account number."};
+  const admin=adminOrUser();
+  if(!admin) return {error:"Server configuration unavailable."};
+  const {data:agent}=await admin.from("referral_profiles").select("status,account_type").eq("user_id",user.id).maybeSingle();
+  if(!agent||agent.account_type!=="agent"||agent.status!=="active") return {error:"Only approved active agents can change bank details."};
+  const {data:pending}=await admin.from("referral_bank_change_requests").select("id").eq("user_id",user.id).eq("status","pending").maybeSingle();
+  if(pending) return {error:"You already have a pending bank-change request."};
+  const {error}=await admin.from("referral_bank_change_requests").insert({user_id:user.id,proposed_bank_name:bankName,proposed_account_number:accountNumber,proposed_account_name:accountName,reason:input.reason?.trim()||null,status:"pending"});
+  return error?{error:error.message}:{success:true as const};
+}
+
+export async function updateAgentPhone(phoneInput:string) {
+  const phone=phoneInput.trim();
+  if(!/^\+?[0-9][0-9\s\-()]{7,18}$/.test(phone)) return {error:"Enter a valid phone number."};
+  const supabase=await createClient();
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user) return {error:"Not signed in"};
+  const {error}=await supabase.from("profiles").update({phone}).eq("id",user.id);
+  if(error) return {error:error.message};
+  await supabase.auth.updateUser({data:{phone}});
+  return {success:true as const};
+}
+
+export async function markAgentNotificationRead(id:string) {
+  const supabase=await createClient();
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user) return {error:"Not signed in"};
+  const {error}=await supabase.from("notifications").update({read:true}).eq("id",id).eq("student_id",user.id);
+  return error?{error:error.message}:{success:true as const};
+}
+
+export async function validateReferralCodeForSignup(referralCode: string | null | undefined) {
+  const code = (referralCode || "").trim().toUpperCase();
+  if (!code) return { valid: true as const, code: null };
+  const admin = adminOrUser();
+  if (!admin) return { valid: false as const, error: "Referral validation is temporarily unavailable. Please try again." };
+  const settings = await getReferralSettings();
+  if (!settings.enabled) return { valid: false as const, error: "The referral programme is currently unavailable." };
+  const { data, error } = await admin
+    .from("referral_profiles")
+    .select("user_id, account_type, status")
+    .eq("referral_code", code)
+    .maybeSingle();
+  if (error) return { valid: false as const, error: `Could not validate referral code: ${error.message}` };
+  const accountEnabled = data?.account_type === "agent" ? settings.agentsEnabled : data?.account_type === "student" ? settings.studentsEnabled : false;
+  if (!data || data.status !== "active" || !accountEnabled) {
+    return { valid: false as const, error: "That referral code is invalid, inactive or not currently enabled. Check the code with the person who referred you." };
+  }
+  return { valid: true as const, code };
 }
 
 /**
