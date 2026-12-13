@@ -9,12 +9,13 @@ import {
 import { usePathname } from "next/navigation";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 
-type UserBrief = { fullName: string; avatarUrl: string | null };
+type UserBrief = { fullName: string; avatarUrl: string | null; unreadNotifications: number };
 
 const AdminMenuContext = createContext<() => void>(() => {});
 const AdminUserContext = createContext<UserBrief>({
   fullName: "Admin",
   avatarUrl: null,
+  unreadNotifications: 0,
 });
 
 export function useAdminMenu() {
@@ -29,14 +30,16 @@ export function AdminMenuProvider({
   children,
   userName = "Admin",
   avatarUrl = null,
+  unreadNotifications = 0,
 }: {
   children: ReactNode;
   userName?: string;
   avatarUrl?: string | null;
+  unreadNotifications?: number;
 }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const brief: UserBrief = { fullName: userName, avatarUrl };
+  const brief: UserBrief = { fullName: userName, avatarUrl, unreadNotifications };
 
   if (pathname === "/admin/login") {
     return <>{children}</>;

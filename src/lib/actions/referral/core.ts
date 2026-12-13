@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { notifyAdmins } from "@/lib/notifications/admin";
 import { generateReferralCode, referralLink } from "@/lib/data/referral/codes";
 import {
   getReferralSettings,
@@ -250,6 +251,13 @@ export async function requestWithdrawal(note?: string) {
   });
   if (error) return { error: error.message };
   if (!requestId) return { error: "The withdrawal request could not be created. Please try again." };
+  const displayName = dash.profile.first_name || "An agent";
+  await notifyAdmins({
+    title: "Agent withdrawal request",
+    body: `${displayName} requested withdrawal of ₦${(dash.stats.unpaidKobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}.`,
+    actionUrl: `/admin/referrals/${user.id}`,
+    eventKey: `withdrawal:${String(requestId)}`,
+  });
   return { success: true as const, requestId: String(requestId) };
 }
 
@@ -285,7 +293,7 @@ export async function markAgentNotificationRead(id:string) {
   const supabase=await createClient();
   const {data:{user}}=await supabase.auth.getUser();
   if(!user) return {error:"Not signed in"};
-  const {error}=await supabase.from("notifications").update({read:true}).eq("id",id).eq("student_id",user.id);
+  const {error}=await supabase.from("notifications").update({read:true}).eq("id",id).eq("student_id",user.id).or("audience.eq.agent,audience.is.null");
   return error?{error:error.message}:{success:true as const};
 }
 
@@ -388,7 +396,7 @@ export async function creditCommissionForApprovedPayment(payment: {
   // Referrer must still be active
   const { data: refProf } = await admin
     .from("referral_profiles")
-    .select("status")
+    .select("status, account_type")
     .eq("user_id", referral.referrer_user_id)
     .maybeSingle();
   if (!refProf || refProf.status !== "active") {
@@ -427,6 +435,8 @@ export async function creditCommissionForApprovedPayment(payment: {
     title: "Referral commission earned",
     body: `You earned ₦${settings.commissionNaira} for a successful student subscription.`,
     read: false,
+    audience: refProf.account_type === "agent" ? "agent" : "student",
+    action_url: refProf.account_type === "agent" ? "/agent/earnings" : "/referrals",
   });
 
   await admin.from("referral_audit_logs").insert({

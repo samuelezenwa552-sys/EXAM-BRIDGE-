@@ -136,6 +136,7 @@ export default async function DashboardPage() {
         .from("notifications")
         .select("id, title, created_at, read")
         .eq("student_id", profile.id)
+        .or("audience.eq.student,audience.is.null")
         .order("created_at", { ascending: false })
         .limit(3);
       notifications = (notifs as typeof notifications) || [];

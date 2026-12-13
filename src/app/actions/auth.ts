@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { notifyAdmins } from "@/lib/notifications/admin";
 import {
   attributeReferralOnSignup,
   ensureStudentReferralProfile,
@@ -57,6 +58,7 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
     try {
       await attributeReferralOnSignup(userId, referralCode || null);
       await ensureStudentReferralProfile(userId);
+      await notifyAdmins({ title: "New student registration", body: `${fullName} created an ExamBridge student account.`, actionUrl: "/admin/users", eventKey: `registration:${userId}` });
     } catch (e) {
       console.error("post-signup referral", e);
       if (referralCode) {
@@ -133,6 +135,7 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
     state, updated_at: new Date().toISOString(),
   }, { onConflict: "user_id" });
   if (agentErr) return { error: `Agent application could not be saved: ${agentErr.message}` };
+  await notifyAdmins({ title: "New agent application", body: `${fullName} submitted an agent application.`, actionUrl: "/admin/referrals?status=pending", eventKey: `agent_application:${userId}` });
 
   if (signData.session) return { success: true };
   return { success: true };
@@ -167,6 +170,7 @@ export async function applyAsAgent(formData: FormData): Promise<AuthResult> {
   const { error } = await admin.from("referral_profiles").upsert(values, { onConflict: "user_id" });
   if (error) return { error: error.message };
   await admin.from("profiles").update({ full_name: fullName, state_of_origin: state }).eq("id", user.id);
+  await notifyAdmins({ title: "New agent application", body: `${fullName} submitted an agent application.`, actionUrl: "/admin/referrals?status=pending", eventKey: `agent_application:${user.id}` });
   return { success: true };
 }
 

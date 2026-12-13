@@ -127,6 +127,8 @@ export async function setAgentStatus(
     title: titles[status] || "Agent status updated",
     body: note || titles[status] || "Your agent status was updated.",
     read: false,
+    audience: "agent",
+    action_url: status === "active" ? "/agent/dashboard" : "/referrals",
   });
   await audit(admin as never, auth.userId!, "agent_status", "referral_profile", userId, {
     status,

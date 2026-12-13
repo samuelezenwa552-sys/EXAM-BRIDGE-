@@ -1,3 +1,4 @@
+import Link from "next/link";
 import StudentHeader from "@/components/student/StudentHeader";
 import Card from "@/components/ui/Card";
 import { getCurrentProfile } from "@/lib/data/student/profile";
@@ -18,13 +19,13 @@ export default async function NotificationsPage() {
             <p className="text-sm text-text-muted">No notifications yet.</p>
           </Card>
         ) : (
-          list.map((n: { id: string; title: string; body: string | null; read: boolean; created_at: string }) => (
+          list.map((n: { id: string; title: string; body: string | null; read: boolean; created_at: string; action_url?: string | null }) => (
             <Card
               key={n.id}
               className={n.read ? "opacity-70" : "border-primary/20"}
               padding="sm"
             >
-              <p className="font-medium text-sm">{n.title}</p>
+              {n.action_url ? <Link href={n.action_url} className="font-medium text-sm text-primary hover:underline">{n.title} →</Link> : <p className="font-medium text-sm">{n.title}</p>}
               {n.body && <p className="text-xs text-text-muted mt-0.5">{n.body}</p>}
               <p className="text-[10px] text-text-muted mt-1">
                 {new Date(n.created_at).toLocaleString()}

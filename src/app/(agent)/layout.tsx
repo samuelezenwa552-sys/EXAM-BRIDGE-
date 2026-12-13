@@ -30,6 +30,9 @@ export default async function AgentLayout({ children }: { children: React.ReactN
   if (agent.status !== "active") redirect(agent.status === "pending" ? "/referrals" : "/dashboard");
 
   const first = agent.first_name || profile?.full_name?.split(" ")[0] || "Agent";
+  const { count: unreadNotifications } = await supabase.from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("student_id", user.id).eq("audience", "agent").eq("read", false);
 
   return (
     <div className="min-h-screen bg-page">
@@ -45,6 +48,10 @@ export default async function AgentLayout({ children }: { children: React.ReactN
           </Link>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-sm sm:gap-3">
+          <Link href="/agent/notifications" aria-label={`Agent notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ""}`} className="relative flex h-10 w-10 items-center justify-center rounded-xl text-text-secondary hover:bg-primary-light">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+            {!!unreadNotifications && <span className="absolute right-0 top-0 min-w-[16px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4 text-white">{unreadNotifications > 9 ? "9+" : unreadNotifications}</span>}
+          </Link>
           <span className="hidden text-text-secondary lg:inline">Welcome, {first}</span>
           <span className={"rounded-full px-2.5 py-1 text-xs font-semibold sm:px-3 " + (agent.status === "active" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800")}>
             {agent.status}

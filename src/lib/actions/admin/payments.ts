@@ -44,6 +44,8 @@ export async function approvePayment(paymentId: string) {
     })
     .eq("id", payment.student_id);
 
+  await admin.from("notifications").insert({ student_id: payment.student_id, title: "Subscription payment approved", body: "Your payment has been approved and your ExamBridge subscription is active.", read: false, audience: "student", action_url: "/dashboard" });
+
   // Referral: credit one-time commission for first approved subscription payment
   try {
     await creditCommissionForApprovedPayment({
@@ -77,6 +79,8 @@ export async function rejectPayment(paymentId: string) {
     })
     .eq("id", paymentId);
   if (error) return { success: false as const, error: error.message };
+  const { data: payment } = await supabase.from("payments").select("student_id").eq("id", paymentId).maybeSingle();
+  if (payment?.student_id) await supabase.from("notifications").insert({ student_id: payment.student_id, title: "Subscription payment not approved", body: "Your payment receipt was not approved. Please review the details and contact support if you need help.", read: false, audience: "student", action_url: "/subscribe" });
 
   revalidatePath("/admin/payments");
   return { success: true as const };
