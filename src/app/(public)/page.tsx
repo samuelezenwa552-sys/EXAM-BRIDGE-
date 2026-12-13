@@ -3,28 +3,97 @@ import Link from "next/link";
 import Image from "next/image";
 import Logo from "@/components/brand/Logo";
 import Button from "@/components/ui/Button";
-import { listPublishedSubjects } from "@/lib/data/student/subjects";
-import SubjectCard from "@/components/student/SubjectCard";
-import Section from "@/components/ui/Section";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Exam Bridge — Ace JAMB & WAEC with Focused Practice",
-  description: "Video lessons, PDF study notes, and CBT practice for JAMB and WAEC. Built for Nigerian students.",
+  description:
+    "Video lessons, PDF study notes, and CBT practice for JAMB and WAEC. Built for Nigerian students.",
   path: "/",
 });
 
 export const dynamic = "force-dynamic";
 
-export default async function LandingPage() {
-  const subjects = (await listPublishedSubjects()).slice(0, 8);
+function AcademicMark() {
+  return (
+    <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-200 bg-white text-emerald-700 shadow-md shadow-emerald-900/10">
+      <svg viewBox="0 0 24 24" fill="none" className="h-7 w-7" aria-hidden="true">
+        <path d="m2.5 9 9.5-5 9.5 5-9.5 5-9.5-5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M6.5 11.2v4.1c3.4 2.6 7.6 2.6 11 0v-4.1M21.5 9v6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    </div>
+  );
+}
+
+function FeatureIcon({ kind }: { kind: "video" | "pdf" | "cbt" }) {
+  if (kind === "video") {
+    return (
+      <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+        <svg viewBox="0 0 24 24" fill="none" className="h-9 w-9" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" strokeWidth="1.8" />
+          <path d="m10 9 5 3-5 3V9Z" fill="currentColor" />
+        </svg>
+        <span className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full border-2 border-white bg-red-500" />
+      </div>
+    );
+  }
+  if (kind === "pdf") {
+    return (
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+        <svg viewBox="0 0 24 24" fill="none" className="h-9 w-9" aria-hidden="true">
+          <path d="M6 2.8h8l4.5 4.5v13.9H6a2 2 0 0 1-2-2V4.8a2 2 0 0 1 2-2Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+          <path d="M14 3v5h5M7.5 13h9M7.5 16.5h6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          <path d="M8 10.2h3.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-50 text-sky-700">
+      <svg viewBox="0 0 24 24" fill="none" className="h-9 w-9" aria-hidden="true">
+        <rect x="2.8" y="3.5" width="18.4" height="13" rx="2" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M8 20.5h8M12 16.8v3.7M7.5 8.5h9M7.5 11.8h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    </div>
+  );
+}
+
+export default function LandingPage() {
+  const features = [
+    {
+      kind: "video" as const,
+      eyebrow: "COMING SOON",
+      title: "Video lessons",
+      body: "We are preparing quality video lessons. PDFs, documents, and CBT practice are available now.",
+      accent: "border-rose-100",
+    },
+    {
+      kind: "pdf" as const,
+      eyebrow: "STUDY ANYWHERE",
+      title: "Read PDF study notes",
+      body: "Structured notes for revision — online or downloaded offline.",
+      accent: "border-amber-100",
+    },
+    {
+      kind: "cbt" as const,
+      eyebrow: "TEST YOURSELF",
+      title: "Take real CBT practice",
+      body: "Timed exams with scoring so you know where you stand.",
+      accent: "border-sky-100",
+    },
+  ];
+
+  const steps = [
+    { n: "01", title: "Register", body: "Create a free student account in minutes.", tint: "bg-emerald-100 text-emerald-800" },
+    { n: "02", title: "Subscribe", body: "Activate access with a simple bank transfer.", tint: "bg-amber-100 text-amber-800" },
+    { n: "03", title: "Learn & Practice", body: "Read notes, practise CBT, and watch videos as we release them.", tint: "bg-sky-100 text-sky-800" },
+  ];
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",
     name: "Exam Bridge",
-    description:
-      "Exam preparation platform for JAMB and WAEC students.",
+    description: "Exam preparation platform for JAMB and WAEC students.",
     url: process.env.NEXT_PUBLIC_SITE_URL || "https://exam-bridge-one.vercel.app",
     logo: `${process.env.NEXT_PUBLIC_SITE_URL || "https://exam-bridge-one.vercel.app"}/logo.png`,
     sameAs: [] as string[],
@@ -36,185 +105,157 @@ export default async function LandingPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <div className="min-h-screen bg-gradient-to-b from-primary-soft via-background to-primary-light/60">
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-border/80 bg-surface/95 backdrop-blur">
-        <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2">
-            <Logo size={40} />
-            <span className="font-heading font-bold text-primary hidden sm:inline">
-              Exam Bridge
-            </span>
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link href="/login">
-              <Button size="sm" variant="ghost">
+      <main className="min-h-screen overflow-hidden bg-gradient-to-b from-emerald-50 via-background to-emerald-50/70">
+        {/* Header */}
+        <header className="sticky top-0 z-30 border-b border-emerald-900/10 bg-white/95 backdrop-blur">
+          <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-3 px-4">
+            <Link href="/" aria-label="Exam Bridge home" className="flex items-center gap-2">
+              <Logo size={42} />
+              <span className="hidden font-heading text-base font-extrabold tracking-tight text-emerald-900 sm:inline">
+                Exam Bridge
+              </span>
+            </Link>
+            <Link href="/login" className="shrink-0">
+              <Button size="sm" className="min-w-[104px] font-bold shadow-sm">
                 Login
               </Button>
             </Link>
-            <Link href="/register">
-              <Button size="sm">Start Learning</Button>
-            </Link>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Hero text */}
-      <section className="max-w-3xl mx-auto px-4 pt-10 pb-6 text-center">
-        <p className="text-sm font-medium text-text-secondary tracking-wide mb-3">
-          Learn • Prepare • Succeed
-        </p>
-        <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-bold text-text-primary leading-tight">
-          Ace JAMB &amp; WAEC with focused practice
-        </h1>
-        <p className="mt-4 text-base sm:text-lg text-text-secondary max-w-xl mx-auto">
-          Video lessons, PDF notes, and real CBT practice — built for Nigerian
-          students preparing for JAMB and WAEC.
-        </p>
-        <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <Link href="/register" className="w-full sm:w-auto">
-            <Button fullWidth className="sm:w-auto min-h-[48px] px-8">
-              Start Learning
-            </Button>
-          </Link>
-          <Link href="/subjects" className="w-full sm:w-auto">
-            <Button variant="outline" fullWidth className="sm:w-auto min-h-[48px] px-8">
-              Explore Subjects
-            </Button>
-          </Link>
-        </div>
-      </section>
-
-      {/* Full-width hero image */}
-      <section className="w-full px-0 sm:px-4 max-w-6xl mx-auto">
-        <div className="relative w-full aspect-[16/9] sm:rounded-2xl overflow-hidden bg-primary-dark shadow-card">
-          <Image
-            src="/images/landing-hero.png"
-            alt="Students preparing with Exam Bridge"
-            fill
-            className="object-cover"
-            priority
-            sizes="100vw"
-          />
-        </div>
-      </section>
-
-      {/* What we do */}
-      <section className="max-w-6xl mx-auto px-4 py-12">
-        <h2 className="font-heading text-2xl font-bold text-text-primary text-center mb-8">
-          What we do
-        </h2>
-        <div className="grid sm:grid-cols-3 gap-4">
-          {[
-            {
-              title: "Video lessons coming soon",
-              body: "We are preparing quality video lessons. PDFs, documents, and CBT practice are available now.",
-            },
-            {
-              title: "Read PDF study notes",
-              body: "Structured notes for revision — online or downloaded offline.",
-            },
-            {
-              title: "Take real CBT practice",
-              body: "Timed exams with scoring so you know where you stand.",
-            },
-          ].map((c) => (
-            <div
-              key={c.title}
-              className="rounded-2xl border border-border bg-surface p-5 shadow-sm"
-            >
-              <div className="w-10 h-10 rounded-xl bg-primary-light text-primary flex items-center justify-center font-bold mb-3">
-                ✓
-              </div>
-              <h3 className="font-heading font-semibold text-text-primary">
-                {c.title}
-              </h3>
-              <p className="text-sm text-text-secondary mt-1.5">{c.body}</p>
+        {/* Hero introduction */}
+        <section className="mx-auto max-w-4xl px-4 pb-8 pt-8 text-center sm:pb-10 sm:pt-12">
+          <AcademicMark />
+          <p className="mb-3 text-xs font-extrabold uppercase tracking-[0.22em] text-emerald-700 sm:text-sm">
+            Learn • Prepare • Succeed
+          </p>
+          <div className="mx-auto max-w-3xl rounded-[2rem] border border-emerald-100 bg-white/90 px-5 py-7 shadow-xl shadow-emerald-950/5 sm:px-10 sm:py-9">
+            <h1 className="font-heading text-3xl font-extrabold leading-tight tracking-tight text-emerald-950 sm:text-4xl md:text-5xl">
+              Ace JAMB Academy with focused practice
+            </h1>
+            <p className="mx-auto mt-4 max-w-2xl rounded-2xl bg-emerald-50 px-4 py-4 text-base font-semibold leading-relaxed text-slate-700 sm:text-lg">
+              Video lessons, PDF and real CBT practice built for Nigerian students preparing for JAMB and WAEC.
+            </p>
+            <div className="mt-6 flex justify-center">
+              <Link href="/register" className="w-full sm:w-auto">
+                <Button fullWidth className="min-h-[50px] px-10 text-base font-bold shadow-lg shadow-emerald-900/15 sm:w-auto">
+                  Register
+                </Button>
+              </Link>
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Subjects */}
-      {subjects.length > 0 && (
-        <section className="max-w-6xl mx-auto px-4 pb-12">
-          <Section title="Subjects" tint="green" className="max-w-6xl">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {subjects.map((s, idx) => (
-                <SubjectCard
-                  key={s.id}
-                  index={idx}
-                  subject={{
-                    id: s.id,
-                    name: s.name,
-                    slug: s.slug,
-                    letter: s.letter || s.name.charAt(0),
-                    color: s.color || "#166534",
-                    bgColor: s.bg_color || "#DCFCE7",
-                  }}
-                />
-              ))}
-            </div>
-          </Section>
+          </div>
         </section>
-      )}
 
-      {/* How it works */}
-      <section className="bg-primary-light/40 border-y border-border">
-        <div className="max-w-6xl mx-auto px-4 py-12">
-          <h2 className="font-heading text-2xl font-bold text-text-primary text-center mb-8">
-            How it works
-          </h2>
-          <div className="grid sm:grid-cols-3 gap-6">
-            {[
-              { n: "1", t: "Register", d: "Create a free student account in minutes." },
-              { n: "2", t: "Subscribe", d: "Activate access with a simple bank transfer." },
-              { n: "3", t: "Learn & Practice", d: "Read notes, practise CBT, and watch videos as we release them." },
-            ].map((s) => (
-              <div key={s.n} className="text-center">
-                <div className="w-12 h-12 rounded-full bg-primary text-white font-heading font-bold text-lg flex items-center justify-center mx-auto mb-3">
-                  {s.n}
+        {/* Keep the existing hero artwork unchanged */}
+        <section className="mx-auto w-full max-w-6xl px-0 sm:px-4">
+          <div className="relative aspect-[16/9] w-full overflow-hidden bg-primary-dark shadow-card sm:rounded-3xl">
+            <Image
+              src="/images/landing-hero.png"
+              alt="Students preparing with Exam Bridge"
+              fill
+              className="object-cover"
+              priority
+              sizes="100vw"
+            />
+          </div>
+        </section>
+
+        {/* What we do */}
+        <section className="mx-auto max-w-6xl px-4 py-14 sm:py-16">
+          <div className="mb-8 text-center">
+            <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-700">
+              Your learning toolkit
+            </p>
+            <h2 className="font-heading text-3xl font-extrabold tracking-tight text-emerald-950 sm:text-4xl">
+              What We Do
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-text-secondary sm:text-base">
+              The tools and resources to help you prepare with confidence.
+            </p>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-3">
+            {features.map((feature) => (
+              <article
+                key={feature.title}
+                className={`rounded-3xl border ${feature.accent} bg-white p-6 shadow-lg shadow-slate-900/5 transition-transform duration-200 hover:-translate-y-1`}
+              >
+                <div className="mb-5 flex items-start justify-between gap-3">
+                  <FeatureIcon kind={feature.kind} />
+                  <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[10px] font-extrabold tracking-[0.12em] text-slate-500">
+                    {feature.eyebrow}
+                  </span>
                 </div>
-                <h3 className="font-heading font-semibold text-text-primary">{s.t}</h3>
-                <p className="text-sm text-text-secondary mt-1">{s.d}</p>
-              </div>
+                <h3 className="font-heading text-lg font-extrabold text-slate-900">
+                  {feature.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                  {feature.body}
+                </p>
+              </article>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="max-w-3xl mx-auto px-4 py-12 text-center">
-        <p className="font-heading text-xl sm:text-2xl font-bold text-primary">
-          Better students. Brighter futures.
-        </p>
-      </section>
-
-      <footer className="border-t border-border bg-surface">
-        <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Logo size={36} />
-            <div>
-              <p className="font-heading font-bold text-primary text-sm">Exam Bridge</p>
-              <p className="text-xs text-text-muted">Learn • Prepare • Succeed</p>
+        {/* How it works */}
+        <section className="border-y border-emerald-900/10 bg-gradient-to-br from-emerald-100/80 via-white to-amber-50/70">
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:py-16">
+            <div className="mb-9 text-center">
+              <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-700">
+                Get started in three steps
+              </p>
+              <h2 className="font-heading text-3xl font-extrabold tracking-tight text-emerald-950 sm:text-4xl">
+                How It Works
+              </h2>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-3">
+              {steps.map((step) => (
+                <article
+                  key={step.n}
+                  className="rounded-3xl border border-white bg-white/90 p-6 text-center shadow-lg shadow-emerald-950/5"
+                >
+                  <div className={`mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl font-heading text-lg font-black ${step.tint}`}>
+                    {step.n}
+                  </div>
+                  <h3 className="font-heading text-lg font-extrabold text-slate-900">
+                    {step.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                    {step.body}
+                  </p>
+                </article>
+              ))}
             </div>
           </div>
-          <div className="flex gap-4 text-sm text-text-secondary">
-            <Link href="/login" className="hover:text-primary">
-              Login
-            </Link>
-            <Link href="/register" className="hover:text-primary">
-              Register
-            </Link>
-            <Link href="/subscribe" className="hover:text-primary">
-              Subscribe
-            </Link>
+        </section>
+
+        {/* Closing statement */}
+        <section className="px-4 py-14 text-center sm:py-16">
+          <div className="mx-auto max-w-3xl rounded-[2rem] border border-emerald-100 bg-white px-6 py-9 shadow-lg shadow-emerald-950/5 sm:px-10">
+            <p className="font-heading text-2xl font-extrabold leading-tight text-emerald-800 sm:text-3xl md:text-4xl">
+              Better students. Brighter futures.
+            </p>
+            <p className="mt-3 text-sm font-medium text-slate-500">
+              Prepare with purpose. Progress with confidence.
+            </p>
           </div>
-          <p className="text-xs text-text-muted">
-            © {new Date().getFullYear()} Exam Bridge
-          </p>
-        </div>
-      </footer>
-    </div>
+        </section>
+
+        {/* Minimal footer */}
+        <footer className="border-t border-emerald-900/10 bg-white">
+          <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-8 text-center">
+            <Logo size={42} />
+            <p className="font-heading text-lg font-extrabold tracking-tight text-emerald-900">
+              Exam Bridge
+            </p>
+            <p className="text-xs font-bold tracking-wide text-emerald-700">
+              Learn • Prepare • Succeed
+            </p>
+            <p className="mt-2 text-xs text-text-muted">
+              © {new Date().getFullYear()} Exam Bridge
+            </p>
+          </div>
+        </footer>
+      </main>
     </>
   );
 }
