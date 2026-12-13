@@ -70,15 +70,37 @@ export async function getMyReferralDashboard() {
   }
   if (!profile) return { error: "Referral programme unavailable" as const };
 
-  const { data: referrals, error: referralsError } = await supabase
+  // Do not use a PostgREST embedded relationship here. Some existing ExamBridge
+  // databases have the referral columns but do not expose the FK relationship
+  // in PostgREST's schema cache. Fetch the referral rows first, then resolve the
+  // referred profile records by their IDs.
+  const { data: referralRows, error: referralsError } = await supabase
     .from("referrals")
-    .select("id, referred_user_id, status, created_at, referral_code, student:referred_user_id(full_name, email, phone)")
+    .select("id, referred_user_id, status, created_at, referral_code")
     .eq("referrer_user_id", user.id)
     .order("created_at", { ascending: false });
   if (referralsError) {
     console.error("getMyReferralDashboard referrals", referralsError.message);
     return { error: `Could not load your referred students: ${referralsError.message}` as const };
   }
+
+  const referredUserIds = [...new Set((referralRows || []).map((row) => row.referred_user_id).filter(Boolean))];
+  const profileReader = adminOrUser() || supabase;
+  const { data: referredProfiles, error: referredProfilesError } = referredUserIds.length
+    ? await profileReader
+        .from("profiles")
+        .select("id, full_name, email, phone")
+        .in("id", referredUserIds)
+    : { data: [], error: null };
+  if (referredProfilesError) {
+    console.error("getMyReferralDashboard referred profiles", referredProfilesError.message);
+    return { error: `Could not load referred student details: ${referredProfilesError.message}` as const };
+  }
+  const referredProfileById = new Map((referredProfiles || []).map((student) => [student.id, student]));
+  const referrals = (referralRows || []).map((row) => ({
+    ...row,
+    student: referredProfileById.get(row.referred_user_id) || null,
+  }));
 
   const { data: commissions } = await supabase
     .from("referral_commissions")
