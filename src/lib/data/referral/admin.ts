@@ -74,9 +74,9 @@ export async function listPayouts() {
 export async function referralAdminStats() {
   const db = client() || await createClient();
   const [profiles, pending, active, commissions] = await Promise.all([
-    db.from("referral_profiles").select("id", { count: "exact", head: true }).eq("account_type", "agent"),
-    db.from("referral_profiles").select("id", { count: "exact", head: true }).eq("account_type", "agent").eq("status", "pending"),
-    db.from("referral_profiles").select("id", { count: "exact", head: true }).eq("account_type", "agent").eq("status", "active"),
+    db.from("referral_profiles").select("user_id", { count: "exact", head: true }).eq("account_type", "agent"),
+    db.from("referral_profiles").select("user_id", { count: "exact", head: true }).eq("account_type", "agent").eq("status", "pending"),
+    db.from("referral_profiles").select("user_id", { count: "exact", head: true }).eq("account_type", "agent").eq("status", "active"),
     db.from("referral_commissions").select("amount_kobo, status"),
   ]);
   for (const result of [profiles, pending, active, commissions]) if (result.error) throw new Error(result.error.message);
