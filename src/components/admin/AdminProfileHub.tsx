@@ -13,7 +13,6 @@ import {
 } from "@/lib/actions/admin/profile";
 import SettingsForm from "@/components/admin/SettingsForm";
 import LogoutButton from "@/components/shared/LogoutButton";
-import BiometricSetup from "@/components/shared/BiometricSetup";
 import { cn } from "@/lib/utils";
 import AvatarUpload from "@/components/shared/AvatarUpload";
 import { NIGERIA_STATES } from "@/lib/constants/nigeria-states";
@@ -206,7 +205,6 @@ export default function AdminProfileHub({
         <LogoutButton variant="admin" />
       </div>
 
-      <BiometricSetup />
 
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit profile">
         <div className="space-y-4">

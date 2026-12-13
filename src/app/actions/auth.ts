@@ -17,12 +17,15 @@ const GENERIC_AUTH_ERROR = "Invalid email or password.";
 export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
-  const fullName = String(formData.get("fullName") || "").trim();
+  const firstName = String(formData.get("firstName") || "").trim();
+  const middleName = String(formData.get("middleName") || "").trim();
+  const lastName = String(formData.get("lastName") || "").trim();
+  const fullName = [firstName, middleName, lastName].filter(Boolean).join(" ");
   const phone = String(formData.get("phone") || "").trim();
   const stateOfOrigin = String(formData.get("stateOfOrigin") || "").trim();
 
-  if (!email || !password || !fullName) {
-    return { error: "Name, email and password are required." };
+  if (!email || !password || !firstName || !lastName) {
+    return { error: "First name, surname, email and password are required." };
   }
   if (!stateOfOrigin) {
     return { error: "State of origin is required." };
@@ -40,6 +43,9 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
     options: {
       data: {
         full_name: fullName,
+        first_name: firstName,
+        middle_name: middleName || null,
+        last_name: lastName,
         phone,
         state_of_origin: stateOfOrigin,
         account_type: "student",
@@ -64,12 +70,15 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
 export async function signUpAgent(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
-  const fullName = String(formData.get("fullName") || "").trim();
+  const firstName = String(formData.get("firstName") || "").trim();
+  const middleName = String(formData.get("middleName") || "").trim();
+  const lastName = String(formData.get("lastName") || "").trim();
+  const fullName = [firstName, middleName, lastName].filter(Boolean).join(" ");
   const phone = String(formData.get("phone") || "").trim();
   const stateOfOrigin = String(formData.get("stateOfOrigin") || "").trim();
 
-  if (!email || !password || !fullName) {
-    return { error: "Name, email and password are required." };
+  if (!email || !password || !firstName || !lastName) {
+    return { error: "First name, surname, email and password are required." };
   }
   if (!stateOfOrigin) {
     return { error: "State of origin is required." };
@@ -91,6 +100,9 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
     options: {
       data: {
         full_name: fullName,
+        first_name: firstName,
+        middle_name: middleName || null,
+        last_name: lastName,
         phone,
         state_of_origin: stateOfOrigin,
         account_type: "student",
@@ -131,6 +143,9 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
       id: userId,
       email,
       full_name: fullName,
+      first_name: firstName,
+      middle_name: middleName || null,
+      last_name: lastName,
       phone,
       state_of_origin: stateOfOrigin,
       role: "student",
@@ -161,6 +176,10 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
       .update({
         account_type: "agent",
         status: "pending",
+        first_name: firstName,
+        middle_name: middleName || null,
+        last_name: lastName,
+        state: stateOfOrigin,
         updated_at: new Date().toISOString(),
       })
       .eq("user_id", userId);
@@ -173,6 +192,10 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
         user_id: userId,
         account_type: "agent",
         status: "pending",
+        first_name: firstName,
+        middle_name: middleName || null,
+        last_name: lastName,
+        state: stateOfOrigin,
         referral_code: code,
       });
       if (!rpErr) {

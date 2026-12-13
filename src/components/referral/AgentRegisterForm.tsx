@@ -67,7 +67,9 @@ export default function AgentRegisterForm() {
         </Link>{" "}
         from your profile.
       </p>
-      <Input name="fullName" label="Full name" required />
+      <Input name="firstName" label="First name" required />
+      <Input name="middleName" label="Middle name (optional)" />
+      <Input name="lastName" label="Surname" required />
       <Input name="email" type="email" label="Email" required />
       <Input name="phone" type="tel" label="Phone" />
       <div>

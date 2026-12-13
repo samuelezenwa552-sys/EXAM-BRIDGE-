@@ -57,7 +57,9 @@ export default function RegisterForm() {
       {error && (
         <div className="p-3 rounded-xl bg-red-50 text-error text-sm">{error}</div>
       )}
-      <Input name="fullName" label="Full name" placeholder="Ada Okafor" required />
+      <Input name="firstName" label="First name" placeholder="Ada" required />
+      <Input name="middleName" label="Middle name (optional)" placeholder="Optional" />
+      <Input name="lastName" label="Surname" placeholder="Okafor" required />
       <Input name="email" type="email" label="Email" placeholder="you@email.com" required />
       <Input name="phone" type="tel" label="Phone" placeholder="+234 800 000 0000" />
       <div>
