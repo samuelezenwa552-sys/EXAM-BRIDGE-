@@ -10,6 +10,7 @@ import {
   listFiles,
   deleteFile,
   getFile,
+  purgeExpiredCache,
   type CacheMeta,
 } from "@/lib/offline/cache";
 import { checkMaterialAccess } from "@/lib/actions/student/materials";
@@ -39,7 +40,7 @@ function formatDate(ms: number): string {
   }
 }
 
-export default function DownloadsClient() {
+export default function DownloadsClient({ ownerId, offlineMode = false }: { ownerId?: string; offlineMode?: boolean }) {
   const { showToast } = useToast();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,15 +60,17 @@ export default function DownloadsClient() {
 
   const refresh = useCallback(async () => {
     try {
+      await purgeExpiredCache();
       const list = await listFiles();
-      list.sort((a, b) => b.meta.downloadedAt - a.meta.downloadedAt);
-      setRows(list);
+      const visible = ownerId ? list.filter((row) => row.meta.ownerId === ownerId) : list;
+      visible.sort((a, b) => b.meta.downloadedAt - a.meta.downloadedAt);
+      setRows(visible);
     } catch {
       setRows([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [ownerId]);
 
   useEffect(() => {
     void refresh();
@@ -101,7 +104,7 @@ export default function DownloadsClient() {
     try {
       // When online, enforce latest server availability (global video + individual).
       // When offline, allow previously downloaded files (offline continuity).
-      if (online) {
+      if (online && !offlineMode) {
         const access = await checkMaterialAccess(row.meta.materialId);
         if (!access.ok) {
           showToast(access.error || "This material is not available", "error");
@@ -178,9 +181,11 @@ export default function DownloadsClient() {
         ) : rows.length === 0 ? (
           <div className="text-center py-10 px-4">
             <p className="text-sm text-text-secondary">
-              {online
-                ? "No downloads yet. Use Save offline inside a video, PDF, or document viewer (stays in the app)."
-                : "You're offline. Download videos, PDFs, and images while online to access them here."}
+              {offlineMode
+                ? "No unexpired downloads are saved for this account on this device."
+                : online
+                  ? "No downloads yet. Use Save offline inside a video, PDF, or document viewer (stays in the app)."
+                  : "You're offline. Download videos, PDFs, and images while online to access them here."}
             </p>
             {online && (
               <Link href="/subjects" className="inline-block mt-4">
@@ -226,8 +231,10 @@ export default function DownloadsClient() {
                               {row.meta.title}
                             </p>
                             <p className="text-xs text-text-muted mt-0.5">
-                              {formatDate(row.meta.downloadedAt)} ·{" "}
-                              {formatBytes(row.meta.size)}
+                              Saved {formatDate(row.meta.downloadedAt)} · {formatBytes(row.meta.size)}
+                            </p>
+                            <p className="text-[11px] text-amber-700 mt-0.5">
+                              Offline access until {formatDate(row.meta.downloadedAt + 30 * 24 * 60 * 60 * 1000)}
                             </p>
                             <div className="flex gap-2 mt-2">
                               <Button size="sm" onClick={() => void openItem(row)}>

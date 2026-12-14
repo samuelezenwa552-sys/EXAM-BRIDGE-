@@ -6,6 +6,7 @@ const VERSION = 1;
 
 export type CacheMeta = {
   materialId: string;
+  ownerId?: string;
   type: "video" | "pdf" | "image" | "document";
   title: string;
   size: number;
@@ -123,10 +124,8 @@ export async function purgeExpiredCache(): Promise<void> {
   const now = Date.now();
   const files = await listFiles();
   for (const f of files) {
-    if (
-      f.meta.subscriptionExpiresAt !== null &&
-      f.meta.subscriptionExpiresAt < now
-    ) {
+    const validUntil = f.meta.downloadedAt + 30 * 24 * 60 * 60 * 1000;
+    if (validUntil <= now) {
       await deleteFile(f.key);
     }
   }

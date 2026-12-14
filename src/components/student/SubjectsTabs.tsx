@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import Tabs from "@/components/ui/Tabs";
 import SubjectCard from "@/components/student/SubjectCard";
 import Card from "@/components/ui/Card";
 import Section from "@/components/ui/Section";
-import Button from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import { addMySubject } from "@/lib/actions/student/subjects";
+import { useRouter } from "next/navigation";
 
 export type SubjectRow = {
   id: string;
@@ -34,7 +34,9 @@ export default function SubjectsTabs({
   all: SubjectRow[];
   hasPicks: boolean;
 }) {
-  const [tab, setTab] = useState(hasPicks ? "mine" : "all");
+  const [tab, setTab] = useState("mine");
+  const [adding, setAdding] = useState<string | null>(null);
+  const router = useRouter();
   const [q, setQ] = useState("");
 
   const list = tab === "mine" ? mine : all;
@@ -73,9 +75,9 @@ export default function SubjectsTabs({
             Pick the subjects you are studying so your dashboard, CBT and
             progress follow you.
           </p>
-          <Link href="/profile" className="inline-block mt-4">
-            <Button size="sm">Choose subjects</Button>
-          </Link>
+          <button type="button" onClick={() => setTab("all")} className="mt-4 inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white">
+            Browse all subjects
+          </button>
         </Card>
       ) : filtered.length === 0 ? (
         <Card className="text-center py-10" tint="green">
@@ -100,21 +102,37 @@ export default function SubjectsTabs({
             )}
           >
             {filtered.map((s, idx) => (
-              <SubjectCard
-                key={`${tab}-${s.id}`}
-                index={idx}
-                subject={{
-                  id: s.id,
-                  name: s.name,
-                  slug: s.slug,
-                  description: s.description || "",
-                  letter: s.letter,
-                  color: s.color,
-                  bgColor: s.bgColor,
-                  topicCount: s.topicCount,
-                  coverUrl: s.coverUrl,
-                }}
-              />
+              <div key={`${tab}-${s.id}`} className="space-y-2">
+                <SubjectCard
+                  index={idx}
+                  subject={{
+                    id: s.id,
+                    name: s.name,
+                    slug: s.slug,
+                    description: s.description || "",
+                    letter: s.letter,
+                    color: s.color,
+                    bgColor: s.bgColor,
+                    topicCount: s.topicCount,
+                    coverUrl: s.coverUrl,
+                  }}
+                />
+                {tab === "all" && !mine.some((m) => m.id === s.id) && (
+                  <button
+                    type="button"
+                    disabled={adding === s.id}
+                    onClick={async () => {
+                      setAdding(s.id);
+                      const result = await addMySubject(s.id);
+                      setAdding(null);
+                      if (result.success) router.refresh();
+                    }}
+                    className="w-full rounded-xl border border-primary/20 bg-primary-light/70 py-2 text-xs font-bold text-primary hover:bg-primary-light disabled:opacity-50"
+                  >
+                    {adding === s.id ? "Adding…" : "＋ Add to My Subjects"}
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         </Section>

@@ -1,7 +1,8 @@
 /* Exam Bridge service worker — app shell + offline fallback */
-const CACHE_VERSION = "eb-v31-1";
+const CACHE_VERSION = "eb-v31-2";
 const SHELL = [
   "/offline.html",
+  "/offline",
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",

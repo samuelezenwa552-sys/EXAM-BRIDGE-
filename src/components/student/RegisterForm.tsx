@@ -7,12 +7,14 @@ import PasswordInput from "@/components/ui/PasswordInput";
 import Button from "@/components/ui/Button";
 import { signUpStudent } from "@/app/actions/auth";
 import { NIGERIA_STATES } from "@/lib/constants/nigeria-states";
+import SubjectPicker, { type PickerSubject } from "@/components/shared/SubjectPicker";
 
-export default function RegisterForm() {
+export default function RegisterForm({ subjects }: { subjects: PickerSubject[] }) {
   const searchParams = useSearchParams();
   const refCode = searchParams.get("ref") || "";
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -27,11 +29,17 @@ export default function RegisterForm() {
       setLoading(false);
       return;
     }
+    if (selectedSubjects.length === 0) {
+      setError("Please select at least one subject you want to study.");
+      setLoading(false);
+      return;
+    }
     if (password !== confirm) {
       setError("Passwords do not match");
       setLoading(false);
       return;
     }
+    formData.set("subjectIds", JSON.stringify(selectedSubjects));
     const result = await signUpStudent(formData);
     if (result?.error) {
       setError(result.error);
@@ -57,6 +65,7 @@ export default function RegisterForm() {
       {error && (
         <div className="p-3 rounded-xl bg-red-50 text-error text-sm">{error}</div>
       )}
+      <SubjectPicker subjects={subjects} value={selectedSubjects} onChange={setSelectedSubjects} />
       <Input name="firstName" label="First name" placeholder="Ada" required />
       <Input name="middleName" label="Middle name (optional)" placeholder="Optional" />
       <Input name="lastName" label="Surname" placeholder="Okafor" required />

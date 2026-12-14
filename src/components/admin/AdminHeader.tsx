@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
+import Logo from "@/components/brand/Logo";
 import {
   useAdminMenu,
   useAdminUser,
@@ -14,6 +15,7 @@ interface AdminHeaderProps {
   onMenuClick?: () => void;
   userName?: string;
   avatarUrl?: string | null;
+  showLogo?: boolean;
 }
 
 export default function AdminHeader({
@@ -23,6 +25,7 @@ export default function AdminHeader({
   onMenuClick,
   userName,
   avatarUrl,
+  showLogo = false,
 }: AdminHeaderProps) {
   const openFromContext = useAdminMenu();
   const user = useAdminUser();
@@ -54,6 +57,7 @@ export default function AdminHeader({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
+          {showLogo && <Link href="/admin/dashboard" aria-label="Exam Bridge admin home" className="shrink-0 flex items-center"><Logo size={32} /></Link>}
           <div className="min-w-0">
             <h1 className="text-lg font-heading font-semibold text-text-primary truncate">
               {title}

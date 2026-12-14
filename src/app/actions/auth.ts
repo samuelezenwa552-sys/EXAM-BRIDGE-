@@ -10,7 +10,7 @@ import {
 import { generateReferralCode } from "@/lib/data/referral/codes";
 import { getReferralSettings } from "@/lib/data/referral/settings";
 
-export type AuthResult = { error?: string; success?: boolean };
+export type AuthResult = { error?: string; success?: boolean; userId?: string; fullName?: string; email?: string };
 
 const GENERIC_AUTH_ERROR = "Invalid email or password.";
 
@@ -23,6 +23,11 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   const fullName = [firstName, middleName, lastName].filter(Boolean).join(" ");
   const phone = String(formData.get("phone") || "").trim();
   const stateOfOrigin = String(formData.get("stateOfOrigin") || "").trim();
+  let subjectIds: string[] = [];
+  try {
+    const parsed = JSON.parse(String(formData.get("subjectIds") || "[]"));
+    if (Array.isArray(parsed)) subjectIds = [...new Set(parsed.filter((v): v is string => typeof v === "string"))];
+  } catch { /* invalid subject selection handled below */ }
 
   if (!email || !password || !firstName || !lastName) {
     return { error: "First name, surname, email and password are required." };
@@ -30,6 +35,7 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   if (!stateOfOrigin) {
     return { error: "State of origin is required." };
   }
+  if (!subjectIds.length) return { error: "Select at least one subject." };
   if (password.length < 6) {
     return { error: "Password must be at least 6 characters." };
   }
@@ -37,6 +43,15 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   const referralCode = String(formData.get("ref") || formData.get("referralCode") || "").trim();
 
   const supabase = await createClient();
+  const { data: validSubjects, error: subjectError } = await supabase
+    .from("subjects")
+    .select("id")
+    .in("id", subjectIds)
+    .eq("is_active", true);
+  if (subjectError) return { error: "Could not validate your subject selections. Please try again." };
+  subjectIds = (validSubjects || []).map((row: { id: string }) => row.id);
+  if (!subjectIds.length) return { error: "Please select at least one available subject." };
+
   const { data: signData, error } = await supabase.auth.signUp({
     email,
     password,
@@ -49,6 +64,7 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
         phone,
         state_of_origin: stateOfOrigin,
         account_type: "student",
+        subject_ids: subjectIds,
       },
     },
   });
@@ -359,7 +375,12 @@ export async function signInStudent(formData: FormData): Promise<AuthResult> {
     await supabase.auth.signOut();
     return { error: GENERIC_AUTH_ERROR };
   }
-  redirect("/dashboard");
+  return {
+    success: true,
+    userId: data.user.id,
+    fullName: String(data.user.user_metadata?.full_name || data.user.email || "Student"),
+    email: data.user.email || email,
+  };
 }
 
 export async function signInAdmin(formData: FormData): Promise<AuthResult> {

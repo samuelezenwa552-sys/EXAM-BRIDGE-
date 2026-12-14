@@ -22,19 +22,19 @@ interface SubjectCardProps {
 }
 
 const gradients = [
-  "from-primary-light via-primary-soft/80 to-cream",
-  "from-accent-light via-[#FEF3C7] to-cream",
-  "from-calm-light via-[#EFF6FF] to-cream",
+  "from-[#CFF7E4] via-[#E7FFF1] to-[#F4FFF8]",
+  "from-[#FFF0B8] via-[#FFF8D9] to-[#FFFCED]",
+  "from-[#DCEBFF] via-[#EEF5FF] to-[#F8FBFF]",
 ];
 const emblems = [
-  "bg-primary text-white",
-  "bg-secondary text-text-primary",
-  "bg-calm text-white",
+  "bg-[#087443] text-white",
+  "bg-[#D9A900] text-[#26321F]",
+  "bg-[#1766B1] text-white",
 ];
 const badges = [
-  "bg-white/80 text-primary border-border-green",
-  "bg-white/80 text-secondary-dark border-border",
-  "bg-white/80 text-calm border-border-blue",
+  "bg-white/90 text-[#087443] border-[#9ADDB8]",
+  "bg-white/90 text-[#9A7200] border-[#F1D66B]",
+  "bg-white/90 text-[#1766B1] border-[#A9C9F1]",
 ];
 
 export default function SubjectCard({ subject, index = 0 }: SubjectCardProps) {
