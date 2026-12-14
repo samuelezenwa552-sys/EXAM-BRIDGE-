@@ -25,7 +25,7 @@ export default function AgentStatusButtons({ userId }: { userId: string }) {
   const [pending, setPending] = useState(false);
   const [activeAction, setActiveAction] = useState<AgentStatus | null>(null);
 
-  async function handleStatus(status: AgentStatus) {
+  async function handleStatus(status: AgentStatus): Promise<void> {
     if (pending) return;
 
     setPending(true);
@@ -57,7 +57,7 @@ export default function AgentStatusButtons({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="flex flex-wrap gap-1 items-center">
+    <div className="flex flex-wrap items-center gap-1">
       {(["active", "rejected", "suspended"] as const).map((status) => (
         <button
           key={status}
@@ -65,7 +65,9 @@ export default function AgentStatusButtons({ userId }: { userId: string }) {
           disabled={pending}
           aria-busy={pending && activeAction === status}
           className="text-[10px] px-1.5 py-0.5 rounded border border-border capitalize disabled:opacity-50 disabled:cursor-not-allowed hover:bg-page"
-          onClick={() => void handleStatus(status)}
+          onClick={() => {
+            void handleStatus(status);
+          }}
         >
           {pending && activeAction === status ? "…" : LABELS[status]}
         </button>
