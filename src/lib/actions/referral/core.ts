@@ -370,7 +370,7 @@ export async function attributeReferralOnSignup(
 
 /**
  * Credit commission after first approved subscription payment.
- * Idempotent via unique(payment_id) and unique(referred_user_id).
+ * Idempotent via unique(payment_id); subsequent payments follow the admin setting.
  */
 export async function creditCommissionForApprovedPayment(payment: {
   id: string;
@@ -382,6 +382,13 @@ export async function creditCommissionForApprovedPayment(payment: {
   const settings = await getReferralSettings();
   if (!settings.enabled) return { credited: false, reason: "disabled" };
 
+  const { count: approvedPaymentCount } = await admin.from("payments")
+    .select("id", { count: "exact", head: true })
+    .eq("student_id", payment.student_id).in("status", ["approved", "paid"]);
+  const isSubsequent = (approvedPaymentCount || 0) > 1;
+  if (isSubsequent && !settings.repeatSubscriptionCommissionEnabled) {
+    return { credited: false, reason: "repeat_commission_disabled" };
+  }
   const amountKobo = nairaToKobo(settings.commissionNaira);
   if (amountKobo <= 0) return { credited: false, reason: "zero_amount" };
 
@@ -411,6 +418,7 @@ export async function creditCommissionForApprovedPayment(payment: {
       payment_id: payment.id,
       referral_id: referral.id,
       amount_kobo: amountKobo,
+      is_first_subscription: !isSubsequent,
       status: "unpaid",
     })
     .select("id")

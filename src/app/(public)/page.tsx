@@ -4,6 +4,8 @@ import Image from "next/image";
 import Logo from "@/components/brand/Logo";
 import Button from "@/components/ui/Button";
 import { pageMeta } from "@/lib/seo";
+import ExamBridgeHowItWorks from "@/components/landing/ExamBridgeHowItWorks";
+import { getPublicSettings } from "@/lib/data/student/settings";
 
 export const metadata: Metadata = pageMeta({
   title: "Exam Bridge — Ace JAMB & WAEC with Focused Practice",
@@ -58,7 +60,10 @@ function FeatureIcon({ kind }: { kind: "video" | "pdf" | "cbt" }) {
   );
 }
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const pricing = await getPublicSettings();
+  const firstPrice = Number(pricing.subscription_price || 0);
+  const renewalPrice = Number(pricing.subsequent_subscription_price || 0);
   const features = [
     {
       kind: "video" as const,
@@ -196,37 +201,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* How it works */}
-        <section className="border-y border-emerald-900/10 bg-gradient-to-br from-emerald-100/80 via-white to-amber-50/70">
-          <div className="mx-auto max-w-6xl px-4 py-14 sm:py-16">
-            <div className="mb-9 text-center">
-              <p className="mb-2 text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-700">
-                Get started in three steps
-              </p>
-              <h2 className="font-heading text-3xl font-extrabold tracking-tight text-emerald-950 sm:text-4xl">
-                How It Works
-              </h2>
-            </div>
-            <div className="grid gap-5 sm:grid-cols-3">
-              {steps.map((step) => (
-                <article
-                  key={step.n}
-                  className="rounded-3xl border border-white bg-white/90 p-6 text-center shadow-lg shadow-emerald-950/5"
-                >
-                  <div className={`mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl font-heading text-lg font-black ${step.tint}`}>
-                    {step.n}
-                  </div>
-                  <h3 className="font-heading text-lg font-extrabold text-slate-900">
-                    {step.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                    {step.body}
-                  </p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
+        {/* Animated how it works */}
+        <ExamBridgeHowItWorks />
 
         {/* Closing statement */}
         <section className="px-4 py-14 text-center sm:py-16">
@@ -237,6 +213,19 @@ export default function LandingPage() {
             <p className="mt-3 text-sm font-medium text-slate-500">
               Prepare with purpose. Progress with confidence.
             </p>
+          </div>
+        </section>
+
+        {/* Subscription pricing */}
+        <section className="border-t border-emerald-900/10 bg-gradient-to-br from-emerald-50 via-white to-amber-50 px-4 py-12">
+          <div className="mx-auto max-w-4xl rounded-3xl border border-emerald-100 bg-white p-6 text-center shadow-lg shadow-emerald-950/5 sm:p-8">
+            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-emerald-700">Simple, transparent pricing</p>
+            <h2 className="mt-2 font-heading text-2xl font-extrabold text-emerald-950 sm:text-3xl">Subscription plans</h2>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl bg-emerald-50 p-5"><p className="text-sm font-semibold text-emerald-900">First subscription</p><p className="mt-1 text-3xl font-extrabold text-emerald-800">₦{firstPrice.toLocaleString("en-NG")}</p></div>
+              <div className="rounded-2xl bg-amber-50 p-5"><p className="text-sm font-semibold text-amber-900">Subsequent subscriptions</p><p className="mt-1 text-3xl font-extrabold text-amber-800">₦{renewalPrice.toLocaleString("en-NG")}</p></div>
+            </div>
+            <p className="mt-4 text-xs text-text-muted">Subscription amounts are set by ExamBridge administration and may be updated.</p>
           </div>
         </section>
 

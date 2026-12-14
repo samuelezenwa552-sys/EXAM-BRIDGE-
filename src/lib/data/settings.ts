@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type AppSettings = {
   subscription_price: string;
+  subsequent_subscription_price: string;
   bank_name: string;
   account_name: string;
   account_number: string;
@@ -10,6 +11,7 @@ export type AppSettings = {
 
 const defaults: AppSettings = {
   subscription_price: "5000",
+  subsequent_subscription_price: "3000",
   bank_name: "",
   account_name: "",
   account_number: "",
@@ -32,6 +34,7 @@ export async function getSettings(): Promise<AppSettings> {
     });
     return {
       subscription_price: map.subscription_price || defaults.subscription_price,
+      subsequent_subscription_price: map.subsequent_subscription_price || defaults.subsequent_subscription_price,
       bank_name: map.bank_name || defaults.bank_name,
       account_name: map.account_name || defaults.account_name,
       account_number: map.account_number || defaults.account_number,

@@ -74,7 +74,7 @@ export default function AdminHeader({
           {actions}
           <Link href="/admin/notifications" aria-label={`Admin notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ""}`} className="relative flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-text-secondary hover:bg-primary-light hover:text-primary">
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
-            {unreadNotifications > 0 && <span className="absolute right-1 top-1 min-w-[17px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[17px] text-white">{unreadNotifications > 9 ? "9+" : unreadNotifications}</span>}
+            {unreadNotifications > 0 && <span aria-label={`${unreadNotifications} unread notifications`} className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white" />}
           </Link>
           <Link
             href="/admin/profile"

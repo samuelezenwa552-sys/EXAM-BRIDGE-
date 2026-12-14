@@ -9,12 +9,13 @@ import {
 import StudentSidebar from "@/components/student/StudentSidebar";
 import CacheManager from "@/components/student/CacheManager";
 
-type UserBrief = { fullName: string; avatarUrl: string | null };
+type UserBrief = { fullName: string; avatarUrl: string | null; unreadNotifications: number };
 
 const StudentMenuContext = createContext<() => void>(() => {});
 const StudentUserContext = createContext<UserBrief>({
   fullName: "Student",
   avatarUrl: null,
+  unreadNotifications: 0,
 });
 
 export function useStudentMenu() {
@@ -31,15 +32,17 @@ export function StudentMenuProvider({
   avatarUrl = null,
   isSubscribed = false,
   agentStatus = null,
+  unreadNotifications = 0,
 }: {
   children: ReactNode;
   userName?: string;
   avatarUrl?: string | null;
   isSubscribed?: boolean;
   agentStatus?: string | null;
+  unreadNotifications?: number;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const brief: UserBrief = { fullName: userName, avatarUrl };
+  const brief: UserBrief = { fullName: userName, avatarUrl, unreadNotifications };
 
   return (
     <StudentUserContext.Provider value={brief}>

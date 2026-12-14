@@ -31,6 +31,8 @@ type Props = {
   };
   settings: {
     subscription_price: string;
+    subsequent_subscription_price: string;
+    referral_repeat_subscription_commission_enabled: string;
     bank_name: string;
     account_name: string;
     account_number: string;

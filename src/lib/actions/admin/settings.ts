@@ -8,6 +8,8 @@ import { writeSecret } from "@/lib/data/secrets";
 // Public, non-sensitive settings — readable by any signed-in user (RLS).
 const KEYS = [
   "subscription_price",
+  "subsequent_subscription_price",
+  "referral_repeat_subscription_commission_enabled",
   "bank_name",
   "account_name",
   "account_number",
@@ -33,6 +35,12 @@ export async function saveSettings(formData: FormData): Promise<SaveSettingsResu
     if (raw === null) continue; // only save what the form actually sent
     let value = String(raw).trim();
 
+    if (key === "subscription_price" || key === "subsequent_subscription_price") {
+      const amount = Number(value);
+      if (!Number.isFinite(amount) || amount < 0) return { success: false, error: `Enter a valid ${key === "subscription_price" ? "first" : "subsequent"} subscription amount.` };
+      value = String(Math.round(amount));
+    }
+    if (key === "referral_repeat_subscription_commission_enabled") value = value === "true" ? "true" : "false";
     if (key === "payment_mode") value = value === "flutterwave" ? "flutterwave" : "manual";
     if (key === "videos_global") value = value === "release" ? "release" : "hold";
     if (key === "telegram_support_url" && value && !/^https?:\/\//i.test(value)) {

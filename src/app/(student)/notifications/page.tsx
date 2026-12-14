@@ -1,18 +1,25 @@
+import RefreshOnMount from "@/components/shared/RefreshOnMount";
 import Link from "next/link";
 import StudentHeader from "@/components/student/StudentHeader";
 import Card from "@/components/ui/Card";
 import NotificationControls from "@/components/shared/NotificationControls";
 import { getCurrentProfile } from "@/lib/data/student/profile";
 import { listNotificationsForStudent } from "@/lib/data/student/notifications";
+import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage() {
   const profile = await getCurrentProfile();
+  if (profile) {
+    const supabase = await createClient();
+    await supabase.from("notifications").update({ read: true }).eq("student_id", profile.id).eq("read", false).or("audience.eq.student,audience.is.null");
+  }
   const list = profile ? await listNotificationsForStudent(profile.id) : [];
 
   return (
     <div>
+      <RefreshOnMount />
       <StudentHeader title="Notifications" userName={profile?.full_name || "Student"} />
       <div className="px-4 sm:px-6 py-5 max-w-3xl mx-auto space-y-3">
         {list.length === 0 ? (

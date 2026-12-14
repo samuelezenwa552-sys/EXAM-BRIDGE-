@@ -31,18 +31,18 @@ export default function AgentSidebar({ mode }: Props) {
             href={item.href}
             onClick={() => setOpen(false)}
             className={"block rounded-xl px-3 py-3 text-sm font-medium transition-colors " +
-              (active ? "bg-primary-light text-primary" : "text-text-secondary hover:bg-primary-light hover:text-primary")}
+              (active ? "bg-white/20 text-white" : "text-white hover:bg-white/15 hover:text-white")}
             aria-current={active ? "page" : undefined}
           >
             {item.label}
           </Link>
         );
       })}
-      <div className="my-2 border-t border-border" />
+      <div className="my-2 border-t border-white/20" />
       <Link
         href="/dashboard"
         onClick={() => setOpen(false)}
-        className="block rounded-xl px-3 py-3 text-sm font-semibold text-primary hover:bg-primary-light"
+        className="block rounded-xl px-3 py-3 text-sm font-semibold text-white hover:bg-white/15"
       >
         Return to Student Dashboard
       </Link>
@@ -52,7 +52,7 @@ export default function AgentSidebar({ mode }: Props) {
   if (mode === "desktop") {
     return (
       <aside className="hidden w-60 shrink-0 md:block">
-        <nav aria-label="Agent navigation" className="sticky top-24 space-y-1 rounded-2xl border border-border bg-surface p-3">
+        <nav aria-label="Agent navigation" className="sticky top-24 space-y-1 rounded-2xl border border-border bg-[#087A3D] text-white p-3">
           {links}
         </nav>
       </aside>
@@ -81,22 +81,22 @@ export default function AgentSidebar({ mode }: Props) {
             onClick={() => setOpen(false)}
             className="absolute inset-0 h-full w-full bg-black/50"
           />
-          <aside className="absolute inset-y-0 left-0 flex w-[min(86vw,320px)] max-w-[86vw] flex-col border-r border-border bg-surface shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border px-4 py-4">
+          <aside className="absolute inset-y-0 left-0 flex w-[min(86vw,320px)] max-w-[86vw] flex-col border-r border-emerald-900 bg-[#087A3D] text-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/20 px-4 py-4">
               <div>
-                <p className="font-semibold text-text-primary">Agent Menu</p>
-                <p className="text-xs text-text-muted">ExamBridge Portal</p>
+                <p className="font-semibold text-white">Agent Menu</p>
+                <p className="text-xs text-emerald-50/75">ExamBridge Portal</p>
               </div>
               <button
                 type="button"
                 aria-label="Close agent menu"
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-2 text-lg text-text-secondary hover:bg-page"
+                className="rounded-lg px-3 py-2 text-lg text-white hover:bg-white/15"
               >
                 ×
               </button>
             </div>
-            <nav aria-label="Agent navigation" className="flex-1 space-y-1 overflow-y-auto p-3">
+            <nav aria-label="Agent navigation" className="flex-1 space-y-1 overflow-y-auto bg-[#087A3D] p-3">
               {links}
             </nav>
           </aside>

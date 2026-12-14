@@ -4,6 +4,8 @@ export type PaymentMode = "manual" | "flutterwave";
 
 export type PlatformSettings = {
   subscription_price: string;
+  subsequent_subscription_price: string;
+  referral_repeat_subscription_commission_enabled: string;
   bank_name: string;
   account_name: string;
   account_number: string;
@@ -18,6 +20,8 @@ export type PlatformSettings = {
 
 const defaults: PlatformSettings = {
   subscription_price: "5000",
+  subsequent_subscription_price: "3000",
+  referral_repeat_subscription_commission_enabled: "false",
   bank_name: "",
   account_name: "",
   account_number: "",
@@ -48,6 +52,8 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   const mode = (map.payment_mode || "manual").trim().toLowerCase();
   return {
     subscription_price: map.subscription_price || defaults.subscription_price,
+    subsequent_subscription_price: map.subsequent_subscription_price || defaults.subsequent_subscription_price,
+    referral_repeat_subscription_commission_enabled: map.referral_repeat_subscription_commission_enabled || defaults.referral_repeat_subscription_commission_enabled,
     bank_name: map.bank_name || defaults.bank_name,
     account_name: map.account_name || defaults.account_name,
     account_number: map.account_number || defaults.account_number,

@@ -1,3 +1,4 @@
+import RefreshOnMount from "@/components/shared/RefreshOnMount";
 import Link from "next/link";
 import AdminHeader from "@/components/admin/AdminHeader";
 import Card from "@/components/ui/Card";
@@ -8,6 +9,10 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminNotificationsPage() {
   const alerts = await adminListNotifications(100);
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  const unreadIds = alerts.filter((n: { id: string; read: boolean }) => !n.read).map((n: { id: string }) => n.id);
+  if (unreadIds.length) await supabase.from("notifications").update({ read: true }).in("id", unreadIds);
   const groups = [
     { key: "payment", title: "Student payments", rows: alerts.filter((n: { event_key?: string | null }) => n.event_key?.startsWith("payment:")) },
     { key: "withdrawal", title: "Agent withdrawals", rows: alerts.filter((n: { event_key?: string | null }) => n.event_key?.startsWith("withdrawal:")) },
@@ -17,7 +22,7 @@ export default async function AdminNotificationsPage() {
   const groupedIds = new Set(groups.flatMap((g) => g.rows.map((n: { id: string }) => n.id)));
   const otherAlerts = alerts.filter((n: { id: string }) => !groupedIds.has(n.id));
 
-  return <div>
+  return <div><RefreshOnMount />
     <AdminHeader title="Notification Centre" subtitle={`${alerts.filter((n: { read: boolean }) => !n.read).length} unread notifications`} />
     <div className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-6">
       <section className="space-y-3">

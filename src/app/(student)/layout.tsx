@@ -22,6 +22,7 @@ export default async function StudentLayout({
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const { data: agentMembership } = user ? await supabase.from("referral_profiles").select("status,account_type").eq("user_id", user.id).maybeSingle() : { data: null };
+  const { count: unreadNotifications } = user ? await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("student_id", user.id).eq("read", false).or("audience.eq.student,audience.is.null") : { count: 0 };
   const agentStatus = agentMembership?.account_type === "agent" ? agentMembership.status : null;
 
   return (
@@ -30,6 +31,7 @@ export default async function StudentLayout({
       avatarUrl={brief.avatarUrl}
       isSubscribed={subscribed}
       agentStatus={agentStatus}
+      unreadNotifications={unreadNotifications || 0}
     >
       <OfflineBanner />
       {children}
