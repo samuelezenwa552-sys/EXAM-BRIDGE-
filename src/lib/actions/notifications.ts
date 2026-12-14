@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getMyNotificationAudiences } from "@/lib/data/notification-audiences";
 
 type Audience = "student" | "agent" | "admin";
 
@@ -12,15 +13,13 @@ const paths: Record<Audience, string> = {
 };
 
 export async function markOwnNotificationRead(id: string, audience: Audience) {
+  const allowedAudiences = await getMyNotificationAudiences();
+  if (!allowedAudiences.includes(audience)) return { error: "This notification is not available to your account." };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Sign in to manage notifications." };
-  const { data: current, error: lookupError } = await supabase.from("notifications")
-    .select("id,title,body,created_at")
-    .eq("id", id).eq("student_id", user.id).eq("audience", audience).maybeSingle();
-  if (lookupError || !current) return { error: lookupError?.message || "Notification not found." };
   const { error } = await supabase.from("notifications").update({ read: true })
-    .eq("student_id", user.id).eq("title", current.title).eq("body", current.body);
+    .eq("id", id).eq("student_id", user.id).eq("audience", audience);
   if (error) return { error: error.message };
   revalidatePath(paths[audience]);
   return { success: true as const };
@@ -28,6 +27,8 @@ export async function markOwnNotificationRead(id: string, audience: Audience) {
 
 /** A recipient can delete only their own notification, and only after it is read. */
 export async function deleteOwnReadNotification(id: string, audience: Audience) {
+  const allowedAudiences = await getMyNotificationAudiences();
+  if (!allowedAudiences.includes(audience)) return { error: "This notification is not available to your account." };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Sign in to manage notifications." };
@@ -53,5 +54,19 @@ export async function deleteOwnReadNotification(id: string, audience: Audience) 
     .eq("read", true);
   if (error) return { error: error.message };
   revalidatePath(paths[audience]);
+  return { success: true as const };
+}
+
+export async function markMyNotificationsRead(audiences: Audience[]) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Sign in to manage notifications." };
+  const roleAudiences = await getMyNotificationAudiences();
+  const allowed = audiences.filter((a) => roleAudiences.includes(a));
+  if (!allowed.length) return { success: true as const };
+  const { error } = await supabase.from("notifications").update({ read: true })
+    .eq("student_id", user.id).in("audience", allowed).eq("read", false);
+  if (error) return { error: error.message };
+  for (const audience of allowed) revalidatePath(paths[audience]);
   return { success: true as const };
 }

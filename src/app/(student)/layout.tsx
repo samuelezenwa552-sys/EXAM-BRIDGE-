@@ -2,6 +2,7 @@ import { StudentMenuProvider } from "@/components/student/StudentMenuContext";
 import { getCurrentProfileBrief, getCurrentProfile, isSubscriptionActive } from "@/lib/data/profile";
 import OfflineBanner from "@/components/student/OfflineBanner";
 import { createClient } from "@/lib/supabase/server";
+import { getMyNotificationAudiences } from "@/lib/data/notification-audiences";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,8 @@ export default async function StudentLayout({
     .eq("user_id", profile.id)
     .maybeSingle();
   const hasAgentAccess = agentProfile?.account_type === "agent" && ["active", "pending"].includes(String(agentProfile?.status));
-  const { count: unreadCount } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("student_id", profile.id).eq("read", false);
+  const notificationAudiences = (await getMyNotificationAudiences()).filter((a) => a === "student" || a === "agent");
+  const { count: unreadCount } = notificationAudiences.length ? await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("student_id", profile.id).in("audience", notificationAudiences).eq("read", false) : { count: 0 };
 
   return (
     <StudentMenuProvider
