@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 import { getPublicSettings } from "@/lib/data/student/settings";
 import { getFlutterwaveSecret } from "@/lib/data/platformSettings";
 import { initFlutterwavePayment } from "@/lib/payments/flutterwave";
-import { notifyAdmins } from "@/lib/notifications/admin";
 
 function siteUrl(): string {
   const raw =
@@ -67,16 +66,15 @@ export async function submitPayment(formData: FormData) {
     .upload(path, file, { upsert: false, contentType: file.type });
   if (upErr) return { success: false as const, error: upErr.message };
 
-  const { data: paymentRow, error } = await supabase.from("payments").insert({
+  const { error } = await supabase.from("payments").insert({
     student_id: user.id,
     amount,
     method: "bank_transfer",
     status: "pending",
     receipt_url: path,
     receipt_name,
-  }).select("id").single();
+  });
   if (error) return { success: false as const, error: error.message };
-  await notifyAdmins({ title: "Student payment receipt submitted", body: `${receipt_name} submitted a bank-transfer receipt for ₦${amount.toLocaleString("en-NG")}.`, actionUrl: "/admin/payments", eventKey: `payment:${paymentRow.id}` });
 
   revalidatePath("/subscribe");
   revalidatePath("/admin/payments");

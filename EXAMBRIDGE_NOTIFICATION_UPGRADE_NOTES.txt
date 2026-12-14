@@ -1,0 +1,22 @@
+ExamBridge Notification Centre Upgrade
+
+Included:
+- Admin notification bell with unread count.
+- Admin operational inbox for student payment receipts, agent applications, agent withdrawal requests, and student registrations.
+- Action links from admin alerts to the relevant management screens.
+- Announcement composer for all users, students only, agents only, active students, or inactive students.
+- Separate student and agent notification audiences, including two dashboard deliveries for users who have both roles when both audiences are selected.
+- Student and agent notification pages filter by audience and show relevant action links.
+- Automatic user notifications for payment approval/rejection, agent status changes, referral commission events, and completed agent payouts.
+- Agent notification bell and unread count.
+
+IMPORTANT DATABASE STEP
+Run EXAMBRIDGE_NOTIFICATION_CENTRE.sql in the Supabase SQL Editor before deploying the application files. It adds the notification audience/action fields and updates the payout-completion function so completed payouts notify the agent dashboard.
+
+SAFE REPLACEMENT
+Extract this ZIP into the existing exam-bridge project folder and allow the listed files to overwrite. It contains only the changed/new files and preserves their project-relative paths. Do not delete or replace the rest of the project.
+
+VALIDATION
+The changed TypeScript/TSX files passed syntax transpilation in the preparation environment. A full Next.js build could not be run here because npm dependency installation timed out and the package cache did not contain all dependencies. Run npm run build locally before committing/pushing. Do not deploy if the build reports errors; send the complete output for correction.
+
+Push only the listed source files. Do not commit this SQL migration unless you normally keep Supabase migrations in the repository; run it separately in Supabase first.

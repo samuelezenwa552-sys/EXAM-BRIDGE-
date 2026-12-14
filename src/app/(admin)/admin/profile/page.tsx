@@ -48,8 +48,6 @@ export default async function AdminProfilePage() {
           }}
           settings={{
             subscription_price: settings.subscription_price || "5000",
-            subsequent_subscription_price: settings.subsequent_subscription_price || "3000",
-            referral_repeat_subscription_commission_enabled: settings.referral_repeat_subscription_commission_enabled || "false",
             bank_name: settings.bank_name || "",
             account_name: settings.account_name || "",
             account_number: settings.account_number || "",

@@ -9,7 +9,7 @@ export default async function AdminPayoutsPage() {
   return (
     <div className="p-4 md:p-6 space-y-4">
       <Link href="/admin/referrals" className="text-sm text-primary">
-        ← Referrer Management
+        ← Referrals
       </Link>
       <h1 className="font-heading text-2xl font-bold">Payout history</h1>
       <div className="rounded-2xl border border-border bg-surface overflow-x-auto">

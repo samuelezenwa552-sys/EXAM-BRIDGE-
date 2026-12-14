@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { notifyAdmins } from "@/lib/notifications/admin";
 import { getFlutterwaveSecret } from "@/lib/data/platformSettings";
 import {
   verifyFlutterwavePayment,
@@ -48,14 +47,10 @@ async function activate(txRef: string, flwTxId?: string) {
       student_id: payment.student_id,
       title: "Payment received",
       body: "Your Exam Bridge subscription is active for 30 days.",
-      audience: "student",
-      action_url: "/dashboard",
     });
   } catch {
     /* non-fatal */
   }
-
-  await notifyAdmins({ title: "Student subscription payment completed", body: `A student completed an online subscription payment of ₦${Number(payment.amount || 0).toLocaleString("en-NG")}.`, actionUrl: "/admin/subscriptions", eventKey: `payment:${payment.id}` });
 
   try {
     await creditCommissionForApprovedPayment({

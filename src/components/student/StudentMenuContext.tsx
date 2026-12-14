@@ -9,13 +9,13 @@ import {
 import StudentSidebar from "@/components/student/StudentSidebar";
 import CacheManager from "@/components/student/CacheManager";
 
-type UserBrief = { fullName: string; avatarUrl: string | null; unreadNotifications: number };
+type UserBrief = { fullName: string; avatarUrl: string | null; unreadCount: number };
 
 const StudentMenuContext = createContext<() => void>(() => {});
 const StudentUserContext = createContext<UserBrief>({
   fullName: "Student",
   avatarUrl: null,
-  unreadNotifications: 0,
+  unreadCount: 0,
 });
 
 export function useStudentMenu() {
@@ -31,18 +31,16 @@ export function StudentMenuProvider({
   userName = "Student",
   avatarUrl = null,
   isSubscribed = false,
-  agentStatus = null,
-  unreadNotifications = 0,
+  unreadCount = 0,
 }: {
   children: ReactNode;
   userName?: string;
   avatarUrl?: string | null;
   isSubscribed?: boolean;
-  agentStatus?: string | null;
-  unreadNotifications?: number;
+  unreadCount?: number;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const brief: UserBrief = { fullName: userName, avatarUrl, unreadNotifications };
+  const brief: UserBrief = { fullName: userName, avatarUrl, unreadCount };
 
   return (
     <StudentUserContext.Provider value={brief}>
@@ -55,7 +53,7 @@ export function StudentMenuProvider({
             userName={userName}
             avatarUrl={avatarUrl}
             isSubscribed={isSubscribed}
-            agentStatus={agentStatus}
+            unreadCount={unreadCount}
           />
           <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
             <main className="flex-1">{children}</main>

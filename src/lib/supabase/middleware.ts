@@ -126,9 +126,11 @@ export async function updateSession(request: NextRequest) {
       .select("status, account_type")
       .eq("user_id", user.id)
       .maybeSingle();
-    // Only approved agents may enter the agent workspace.
+    // Pending, active, rejected, suspended agents may open /agent (UI gates features)
     const isAgentApp =
-      refProf && refProf.account_type === "agent" && refProf.status === "active";
+      refProf &&
+      refProf.account_type === "agent" &&
+      ["pending", "active", "rejected", "suspended"].includes(refProf.status);
     if (!isAgentApp) {
       const u = request.nextUrl.clone();
       u.pathname = "/dashboard";
@@ -214,8 +216,19 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(u);
   }
 
-  // Student routes remain available to approved student-agents as well.
-  // Agent-only access is enforced separately above using referral_profiles.status."active".
+  // Agents cannot access student learning routes
+  if (user && needsAuth) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+    if (profile?.role === "agent") {
+      const u = request.nextUrl.clone();
+      u.pathname = "/agent/dashboard";
+      return NextResponse.redirect(u);
+    }
+  }
 
   // Logged-in agent hitting login → agent dashboard
   if (user && (path === "/login" || path === "/register" || path === "/")) {

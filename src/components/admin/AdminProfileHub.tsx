@@ -31,8 +31,6 @@ type Props = {
   };
   settings: {
     subscription_price: string;
-    subsequent_subscription_price: string;
-    referral_repeat_subscription_commission_enabled: string;
     bank_name: string;
     account_name: string;
     account_number: string;
@@ -206,7 +204,6 @@ export default function AdminProfileHub({
         </Link>
         <LogoutButton variant="admin" />
       </div>
-
 
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit profile">
         <div className="space-y-4">

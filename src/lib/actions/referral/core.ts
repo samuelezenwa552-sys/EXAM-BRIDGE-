@@ -2,7 +2,6 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { notifyAdmins } from "@/lib/notifications/admin";
 import { generateReferralCode, referralLink } from "@/lib/data/referral/codes";
 import {
   getReferralSettings,
@@ -71,36 +70,11 @@ export async function getMyReferralDashboard() {
   }
   if (!profile) return { error: "Referral programme unavailable" as const };
 
-  const { data: referralRows, error: referralsError } = await supabase
+  const { data: referrals } = await supabase
     .from("referrals")
     .select("id, referred_user_id, status, created_at, referral_code")
     .eq("referrer_user_id", user.id)
     .order("created_at", { ascending: false });
-
-  if (referralsError) {
-    console.error("getMyReferralDashboard referrals", referralsError.message);
-    return { error: "Could not load referred students" as const };
-  }
-
-  // Fetch profiles separately to avoid relying on PostgREST embedded relationships.
-  const referralUserIds = [...new Set((referralRows || []).map((r) => r.referred_user_id).filter(Boolean))];
-  const profileDb = adminOrUser() || supabase;
-  const { data: studentProfiles, error: studentProfilesError } = referralUserIds.length
-    ? await profileDb.from("profiles").select("id, full_name, email").in("id", referralUserIds)
-    : { data: [], error: null };
-
-  if (studentProfilesError) {
-    console.error("getMyReferralDashboard student profiles", studentProfilesError.message);
-    return { error: "Could not load referred student profiles" as const };
-  }
-
-  const studentProfileMap = new Map(
-    (studentProfiles || []).map((student) => [String(student.id), student])
-  );
-  const referrals = (referralRows || []).map((referral) => ({
-    ...referral,
-    student: studentProfileMap.get(String(referral.referred_user_id)) || null,
-  }));
 
   const { data: commissions } = await supabase
     .from("referral_commissions")
@@ -139,16 +113,12 @@ export async function getMyReferralDashboard() {
     withdrawals: withdrawals || [],
     stats: {
       totalReferred: (referrals || []).length,
-      successful: (commissions || []).length,
+      successful: new Set((commissions || []).map((commission) => commission.referred_user_id)).size,
       pendingSubs: (referrals || []).filter((r) => r.status === "registered").length,
       unpaidKobo,
       paidKobo,
       earnedKobo,
       reservedKobo: reserved.reduce((s, c) => s + Number(c.amount_kobo || 0), 0),
-      pendingWithdrawals: (withdrawals || []).filter((w) => ["requested", "pending", "approved"].includes(String(w.status))).length,
-      awaitingCommissionStudents: unpaid.length,
-      paidStudents: new Set(paid.map((c) => c.referred_user_id)).size,
-      awaitingPaymentStudents: new Set(unpaid.map((c) => c.referred_user_id)).size,
     },
     settings,
   };
@@ -243,78 +213,14 @@ export async function requestWithdrawal(note?: string) {
     return { error: "Only approved active agents/referrers can request withdrawals" };
   }
 
-  // The database intentionally blocks direct client inserts through a restrictive
-  // RLS policy. Use the authenticated SECURITY DEFINER RPC, which validates the
-  // agent, balance and withdrawal rules atomically on the database.
-  const { data: requestId, error } = await supabase.rpc("request_agent_withdrawal", {
-    p_note: note || null,
+  const { error } = await supabase.from("referral_withdrawal_requests").insert({
+    user_id: user.id,
+    amount_kobo: dash.stats.unpaidKobo,
+    status: "requested",
+    note: note || null,
   });
   if (error) return { error: error.message };
-  if (!requestId) return { error: "The withdrawal request could not be created. Please try again." };
-  const displayName = dash.profile.first_name || "An agent";
-  await notifyAdmins({
-    title: "Agent withdrawal request",
-    body: `${displayName} requested withdrawal of ₦${(dash.stats.unpaidKobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}.`,
-    actionUrl: `/admin/referrals/${user.id}`,
-    eventKey: `withdrawal:${String(requestId)}`,
-  });
-  return { success: true as const, requestId: String(requestId) };
-}
-
-export async function submitAgentBankChange(input: {bankName:string; accountNumber:string; accountName:string; reason?:string}) {
-  const supabase=await createClient();
-  const {data:{user}}=await supabase.auth.getUser();
-  if(!user) return {error:"Not signed in"};
-  const bankName=input.bankName.trim(), accountName=input.accountName.trim(), accountNumber=input.accountNumber.trim();
-  if(!bankName||!accountName||!/^\d{10}$/.test(accountNumber)) return {error:"Enter a bank name, account name and valid 10-digit Nigerian account number."};
-  const admin=adminOrUser();
-  if(!admin) return {error:"Server configuration unavailable."};
-  const {data:agent}=await admin.from("referral_profiles").select("status,account_type").eq("user_id",user.id).maybeSingle();
-  if(!agent||agent.account_type!=="agent"||agent.status!=="active") return {error:"Only approved active agents can change bank details."};
-  const {data:pending}=await admin.from("referral_bank_change_requests").select("id").eq("user_id",user.id).eq("status","pending").maybeSingle();
-  if(pending) return {error:"You already have a pending bank-change request."};
-  const {error}=await admin.from("referral_bank_change_requests").insert({user_id:user.id,proposed_bank_name:bankName,proposed_account_number:accountNumber,proposed_account_name:accountName,reason:input.reason?.trim()||null,status:"pending"});
-  return error?{error:error.message}:{success:true as const};
-}
-
-export async function updateAgentPhone(phoneInput:string) {
-  const phone=phoneInput.trim();
-  if(!/^\+?[0-9][0-9\s\-()]{7,18}$/.test(phone)) return {error:"Enter a valid phone number."};
-  const supabase=await createClient();
-  const {data:{user}}=await supabase.auth.getUser();
-  if(!user) return {error:"Not signed in"};
-  const {error}=await supabase.from("profiles").update({phone}).eq("id",user.id);
-  if(error) return {error:error.message};
-  await supabase.auth.updateUser({data:{phone}});
-  return {success:true as const};
-}
-
-export async function markAgentNotificationRead(id:string) {
-  const supabase=await createClient();
-  const {data:{user}}=await supabase.auth.getUser();
-  if(!user) return {error:"Not signed in"};
-  const {error}=await supabase.from("notifications").update({read:true}).eq("id",id).eq("student_id",user.id).or("audience.eq.agent,audience.is.null");
-  return error?{error:error.message}:{success:true as const};
-}
-
-export async function validateReferralCodeForSignup(referralCode: string | null | undefined) {
-  const code = (referralCode || "").trim().toUpperCase();
-  if (!code) return { valid: true as const, code: null };
-  const admin = adminOrUser();
-  if (!admin) return { valid: false as const, error: "Referral validation is temporarily unavailable. Please try again." };
-  const settings = await getReferralSettings();
-  if (!settings.enabled) return { valid: false as const, error: "The referral programme is currently unavailable." };
-  const { data, error } = await admin
-    .from("referral_profiles")
-    .select("user_id, account_type, status")
-    .eq("referral_code", code)
-    .maybeSingle();
-  if (error) return { valid: false as const, error: `Could not validate referral code: ${error.message}` };
-  const accountEnabled = data?.account_type === "agent" ? settings.agentsEnabled : data?.account_type === "student" ? settings.studentsEnabled : false;
-  if (!data || data.status !== "active" || !accountEnabled) {
-    return { valid: false as const, error: "That referral code is invalid, inactive or not currently enabled. Check the code with the person who referred you." };
-  }
-  return { valid: true as const, code };
+  return { success: true as const };
 }
 
 /**
@@ -330,47 +236,32 @@ export async function attributeReferralOnSignup(
   const admin = adminOrUser();
   if (!admin) return;
 
-  const { data: refProfile, error: lookupError } = await admin
+  const { data: refProfile } = await admin
     .from("referral_profiles")
-    .select("user_id, status, account_type, referral_code")
+    .select("user_id, status, account_type")
     .eq("referral_code", code)
     .maybeSingle();
 
-  if (lookupError) {
-    console.error("Referral code lookup failed", lookupError.message);
-    throw new Error("We could not verify your referral code. Please try again.");
-  }
-  if (!refProfile || refProfile.status !== "active") {
-    throw new Error("The referral code is no longer valid. Please check it and try again.");
-  }
-  if (refProfile.user_id === referredUserId) {
-    throw new Error("You cannot use your own referral code.");
-  }
+  if (!refProfile || refProfile.status !== "active") return;
+  if (refProfile.user_id === referredUserId) return;
 
   const settings = await getReferralSettings();
-  if (!settings.enabled) throw new Error("The referral programme is currently unavailable.");
-  if ((refProfile.account_type === "agent" && !settings.agentsEnabled) ||
-      (refProfile.account_type === "student" && !settings.studentsEnabled)) {
-    throw new Error("This referral code is not currently enabled.");
-  }
+  if (!settings.enabled) return;
+  if (refProfile.account_type === "agent" && !settings.agentsEnabled) return;
+  if (refProfile.account_type === "student" && !settings.studentsEnabled) return;
 
-  const { error: insertError } = await admin.from("referrals").upsert({
+  await admin.from("referrals").insert({
     referrer_user_id: refProfile.user_id,
     referred_user_id: referredUserId,
     referral_code: code,
     status: "registered",
-  }, { onConflict: "referred_user_id", ignoreDuplicates: true });
-  if (insertError) {
-    console.error("Referral attribution failed", insertError.message);
-    if (insertError.code !== "23505") {
-      throw new Error("We could not save your referral attribution. Please contact ExamBridge support before subscribing.");
-    }
-  }
+  });
+  // Unique constraint ignores duplicates
 }
 
 /**
  * Credit commission after first approved subscription payment.
- * Idempotent via unique(payment_id); subsequent payments follow the admin setting.
+ * Idempotent via unique(payment_id) and unique(referred_user_id).
  */
 export async function creditCommissionForApprovedPayment(payment: {
   id: string;
@@ -382,19 +273,12 @@ export async function creditCommissionForApprovedPayment(payment: {
   const settings = await getReferralSettings();
   if (!settings.enabled) return { credited: false, reason: "disabled" };
 
-  const { count: approvedPaymentCount } = await admin.from("payments")
-    .select("id", { count: "exact", head: true })
-    .eq("student_id", payment.student_id).in("status", ["approved", "paid"]);
-  const isSubsequent = (approvedPaymentCount || 0) > 1;
-  if (isSubsequent && !settings.repeatSubscriptionCommissionEnabled) {
-    return { credited: false, reason: "repeat_commission_disabled" };
-  }
   const amountKobo = nairaToKobo(settings.commissionNaira);
   if (amountKobo <= 0) return { credited: false, reason: "zero_amount" };
 
   const { data: referral } = await admin
     .from("referrals")
-    .select("id, referrer_user_id")
+    .select("id, referrer_user_id, referral_code")
     .eq("referred_user_id", payment.student_id)
     .maybeSingle();
 
@@ -409,6 +293,17 @@ export async function creditCommissionForApprovedPayment(payment: {
   if (!refProf || refProf.status !== "active") {
     return { credited: false, reason: "referrer_inactive" };
   }
+  if (refProf.account_type === "agent" && !settings.agentsEnabled) return { credited: false, reason: "agent_programme_disabled" };
+  if (refProf.account_type === "student" && !settings.studentsEnabled) return { credited: false, reason: "student_referrals_disabled" };
+
+  const { count: previousCommissions, error: previousError } = await admin
+    .from("referral_commissions")
+    .select("id", { count: "exact", head: true })
+    .eq("referred_user_id", payment.student_id);
+  if (previousError) return { credited: false, reason: previousError.message };
+  if ((previousCommissions || 0) > 0 && !settings.subsequentSubscriptionCommission) {
+    return { credited: false, reason: "subsequent_subscription_commission_disabled" };
+  }
 
   const { data: inserted, error } = await admin
     .from("referral_commissions")
@@ -418,7 +313,6 @@ export async function creditCommissionForApprovedPayment(payment: {
       payment_id: payment.id,
       referral_id: referral.id,
       amount_kobo: amountKobo,
-      is_first_subscription: !isSubsequent,
       status: "unpaid",
     })
     .select("id")
@@ -441,10 +335,10 @@ export async function creditCommissionForApprovedPayment(payment: {
   await admin.from("notifications").insert({
     student_id: referral.referrer_user_id,
     title: "Referral commission earned",
-    body: `You earned ₦${settings.commissionNaira} for a successful student subscription.`,
+    body: (previousCommissions || 0) > 0
+      ? `You earned ₦${settings.commissionNaira} from a subsequent subscription by a referred student.`
+      : `You earned ₦${settings.commissionNaira} for a successful student subscription.`,
     read: false,
-    audience: refProf.account_type === "agent" ? "agent" : "student",
-    action_url: refProf.account_type === "agent" ? "/agent/earnings" : "/referrals",
   });
 
   await admin.from("referral_audit_logs").insert({
@@ -459,20 +353,46 @@ export async function creditCommissionForApprovedPayment(payment: {
 }
 
 
-/** Create a short-lived receipt URL for the signed-in payout recipient only. */
+/** Update the signed-in active agent's contact phone number. */
+export async function updateAgentPhone(phone: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in" };
+  const normalizedPhone = phone.trim();
+  if (!normalizedPhone) return { error: "Phone number is required" };
+  if (!/^[+0-9()\s-]{7,20}$/.test(normalizedPhone)) return { error: "Enter a valid phone number" };
+  const { data: agent } = await supabase.from("referral_profiles").select("account_type, status").eq("user_id", user.id).maybeSingle();
+  if (!agent || agent.account_type !== "agent" || agent.status !== "active") return { error: "Only active agents can update this phone number" };
+  const { error } = await supabase.from("profiles").update({ phone: normalizedPhone }).eq("id", user.id);
+  if (error) return { error: error.message };
+  return { success: true as const };
+}
+
+/** Create a short-lived receipt URL for the signed-in agent who owns a paid payout. */
 export async function getMyPayoutReceiptUrl(payoutId: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Not signed in" as const };
-  const admin = adminOrUser();
-  if (!admin) return { error: "Receipt service unavailable" as const };
-  const { data: payout, error } = await admin.from("referral_payouts")
-    .select("recipient_user_id, receipt_path, status").eq("id", payoutId).maybeSingle();
-  if (error || !payout) return { error: "Payout not found" as const };
-  if (payout.recipient_user_id !== user.id) return { error: "Not authorised" as const };
-  if (!payout.receipt_path) return { error: "No receipt uploaded yet" as const };
-  const { data, error: signError } = await admin.storage.from("referral-receipts")
+  if (!user) return { error: "Not signed in" };
+
+  const { data: payout, error: payoutError } = await supabase
+    .from("referral_payouts")
+    .select("recipient_user_id, status, receipt_path")
+    .eq("id", payoutId)
+    .eq("recipient_user_id", user.id)
+    .maybeSingle();
+
+  if (payoutError) return { error: payoutError.message };
+  if (!payout) return { error: "Payout receipt not found" };
+  if (payout.status !== "paid") return { error: "Receipt is available after payment is completed" };
+  if (!payout.receipt_path) return { error: "No receipt has been uploaded for this payout" };
+
+  const { data, error } = await supabase.storage
+    .from("referral-receipts")
     .createSignedUrl(payout.receipt_path, 300);
-  if (signError || !data?.signedUrl) return { error: signError?.message || "Could not open receipt" as const };
+
+  if (error || !data?.signedUrl) {
+    return { error: error?.message || "Could not create receipt link" };
+  }
+
   return { url: data.signedUrl };
 }

@@ -16,20 +16,9 @@ export default function LoginForm() {
     setLoading(true);
     setError(null);
     const formData = new FormData(e.currentTarget);
-    try {
-      const result = await signInStudent(formData);
-      if (result?.error) setError(result.error);
-    } catch (err) {
-      // Next.js redirect is implemented as a thrown navigation signal.
-      // Let it pass through; display only unexpected failures.
-      const digest = (err as { digest?: string })?.digest;
-      if (!digest?.startsWith("NEXT_REDIRECT")) {
-        console.error("Student sign-in failed unexpectedly", err);
-        setError("We could not complete sign-in. Please try again. If this continues, contact support.");
-      } else {
-        throw err;
-      }
-    } finally {
+    const result = await signInStudent(formData);
+    if (result?.error) {
+      setError(result.error);
       setLoading(false);
     }
   }

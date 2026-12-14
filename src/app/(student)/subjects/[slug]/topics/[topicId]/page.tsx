@@ -1,9 +1,9 @@
 import Link from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import StudentHeader from "@/components/student/StudentHeader";
 import ContentLock from "@/components/student/ContentLock";
 import MaterialsViewer from "@/components/student/MaterialsViewer";
+import TopicCoverViewer from "@/components/student/TopicCoverViewer";
 import Section from "@/components/ui/Section";
 import { getSubjectBySlug } from "@/lib/data/student/subjects";
 import { getTopicById } from "@/lib/data/subjects";
@@ -55,33 +55,16 @@ export default async function TopicDetailPage({ params }: Props) {
         userName={profile?.full_name || "Student"}
       />
       <div className="px-4 sm:px-6 py-5 max-w-3xl mx-auto space-y-4">
-        {/* Topic summary hero */}
-        <div className="relative w-full h-44 sm:h-56 rounded-[20px] overflow-hidden shadow-card">
-          {summaryUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={summaryUrl}
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover"
-            />
-          ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary-dark to-accent-dark" />
+        <div className="space-y-4">
+          <TopicCoverViewer imageUrl={summaryUrl} title={topic.title} />
+          {topic.description && (
+            <div className="rounded-[1.6rem] border border-emerald-100 bg-gradient-to-br from-[#e8fff2] via-[#f2fff9] to-[#e5f2ff] p-5 sm:p-7 shadow-[0_12px_32px_rgba(16,95,72,0.09)]">
+              <p className="text-base sm:text-lg font-semibold leading-[1.8] text-[#164b3d]">
+                {topic.description}
+              </p>
+            </div>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-          <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5">
-            <h1 className="font-heading font-extrabold text-xl sm:text-2xl text-white drop-shadow">
-              {topic.title}
-            </h1>
-          </div>
         </div>
-
-        {topic.description && (
-          <Section tint="gold">
-            <p className="text-sm text-text-secondary leading-relaxed">
-              {topic.description}
-            </p>
-          </Section>
-        )}
 
         <Section title="Materials" tint="green">
           <ContentLock label="Subscribe to view videos, PDFs, and images.">

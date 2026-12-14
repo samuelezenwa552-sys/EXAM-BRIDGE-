@@ -9,36 +9,20 @@ import {
 } from "@/lib/actions/referral/core";
 import { generateReferralCode } from "@/lib/data/referral/codes";
 import { getReferralSettings } from "@/lib/data/referral/settings";
-import { attachSubjectsForUser, listSubjectsForPicker } from "@/lib/data/student/mySubjects";
 
 export type AuthResult = { error?: string; success?: boolean };
 
-export async function getRegistrationSubjects() {
-  try {
-    return await listSubjectsForPicker();
-  } catch (error) {
-    console.error("Could not load registration subjects", error);
-    return [];
-  }
-}
-
 const GENERIC_AUTH_ERROR = "Invalid email or password.";
 
-export async function signUpStudent(
-  formData: FormData,
-  selectedSubjectIds: string[] = []
-): Promise<AuthResult> {
+export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
-  const firstName = String(formData.get("firstName") || "").trim();
-  const middleName = String(formData.get("middleName") || "").trim();
-  const lastName = String(formData.get("lastName") || "").trim();
-  const fullName = [firstName, middleName, lastName].filter(Boolean).join(" ");
+  const fullName = String(formData.get("fullName") || "").trim();
   const phone = String(formData.get("phone") || "").trim();
   const stateOfOrigin = String(formData.get("stateOfOrigin") || "").trim();
 
-  if (!email || !password || !firstName || !lastName) {
-    return { error: "First name, surname, email and password are required." };
+  if (!email || !password || !fullName) {
+    return { error: "Name, email and password are required." };
   }
   if (!stateOfOrigin) {
     return { error: "State of origin is required." };
@@ -56,9 +40,6 @@ export async function signUpStudent(
     options: {
       data: {
         full_name: fullName,
-        first_name: firstName,
-        middle_name: middleName || null,
-        last_name: lastName,
         phone,
         state_of_origin: stateOfOrigin,
         account_type: "student",
@@ -69,47 +50,31 @@ export async function signUpStudent(
   if (error) return { error: error.message };
 
   const userId = signData.user?.id;
-  if (!userId) {
-    return { error: "Your account could not be created. Please try again." };
-  }
-
-  // Save the student's choices using the server-side account identity. This also
-  // works when Supabase email confirmation is enabled and no browser session exists.
-  if (selectedSubjectIds.length) {
-    const subjectResult = await attachSubjectsForUser(userId, selectedSubjectIds);
-    if (subjectResult.error) {
-      console.error("Could not save subjects after signup", subjectResult.error);
-      return {
-        error: "Your account was created, but we could not save your subjects. Please sign in and choose them from My Subjects.",
-      };
+  if (userId) {
+    try {
+      await attributeReferralOnSignup(userId, referralCode || null);
+      await ensureStudentReferralProfile(userId);
+    } catch (e) {
+      console.error("post-signup referral", e);
     }
   }
-
-  try {
-    await attributeReferralOnSignup(userId, referralCode || null);
-    await ensureStudentReferralProfile(userId);
-  } catch (e) {
-    console.error("post-signup referral", e);
-  }
-
-  return { success: true };
+  redirect("/dashboard");
 }
 
 export async function signUpAgent(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
-  const firstName = String(formData.get("firstName") || "").trim();
-  const middleName = String(formData.get("middleName") || "").trim();
-  const lastName = String(formData.get("lastName") || "").trim();
-  const fullName = [firstName, middleName, lastName].filter(Boolean).join(" ");
+  const fullName = String(formData.get("fullName") || "").trim();
   const phone = String(formData.get("phone") || "").trim();
-  const stateOfOrigin = String(formData.get("stateOfOrigin") || "").trim();
+  const bankName = String(formData.get("bankName") || "").trim();
+  const accountNumber = String(formData.get("accountNumber") || "").trim();
+  const accountName = String(formData.get("accountName") || "").trim();
 
-  if (!email || !password || !firstName || !lastName) {
-    return { error: "First name, surname, email and password are required." };
+  if (!email || !password || !fullName) {
+    return { error: "Name, email and password are required." };
   }
-  if (!stateOfOrigin) {
-    return { error: "State of origin is required." };
+  if (!bankName || !accountNumber || !accountName) {
+    return { error: "Bank name, account number and account name are required." };
   }
   if (password.length < 6) {
     return { error: "Password must be at least 6 characters." };
@@ -117,23 +82,19 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
 
   const settings = await getReferralSettings();
   if (!settings.enabled || !settings.agentsEnabled || !settings.agentApplicationsOpen) {
-    return { error: "Independent agent registration is currently closed." };
+    return { error: "This offer is no longer available for now. Please check back later." };
   }
 
   const supabase = await createClient();
-  // One Auth account = student identity. Agent capability is separate (referral_profiles).
+  // Agent-only registration has the agent role. Existing students who apply from their profile keep the student role.
   const { data: signData, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
       data: {
         full_name: fullName,
-        first_name: firstName,
-        middle_name: middleName || null,
-        last_name: lastName,
         phone,
-        state_of_origin: stateOfOrigin,
-        account_type: "student",
+        account_type: "agent",
       },
     },
   });
@@ -151,7 +112,7 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
   if (!userId) {
     return {
       error:
-        "Account created. Confirm your email if required, then sign in and open Apply as agent from your profile.",
+        "Agent account created. Confirm your email if required, then sign in to continue.",
     };
   }
 
@@ -165,18 +126,14 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
     };
   }
 
-  // Keep profiles.role as student so educational access is preserved
+  // Agent-only registrations use the agent role; student users who apply from their profile retain student access.
   const { error: profileErr } = await admin.from("profiles").upsert(
     {
       id: userId,
       email,
       full_name: fullName,
-      first_name: firstName,
-      middle_name: middleName || null,
-      last_name: lastName,
       phone,
-      state_of_origin: stateOfOrigin,
-      role: "student",
+      role: "agent",
       status: "inactive",
     },
     { onConflict: "id" }
@@ -204,10 +161,9 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
       .update({
         account_type: "agent",
         status: "pending",
-        first_name: firstName,
-        middle_name: middleName || null,
-        last_name: lastName,
-        state: stateOfOrigin,
+        bank_name: bankName,
+        account_number: accountNumber,
+        account_name: accountName,
         updated_at: new Date().toISOString(),
       })
       .eq("user_id", userId);
@@ -220,11 +176,10 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
         user_id: userId,
         account_type: "agent",
         status: "pending",
-        first_name: firstName,
-        middle_name: middleName || null,
-        last_name: lastName,
-        state: stateOfOrigin,
         referral_code: code,
+        bank_name: bankName,
+        account_number: accountNumber,
+        account_name: accountName,
       });
       if (!rpErr) {
         lastErr = "";
@@ -242,17 +197,16 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
 
 /** Logged-in student applies to become an agent (no second Auth account). */
 export async function applyAsAgent(formData: FormData): Promise<AuthResult> {
-  const firstName = String(formData.get("firstName") || "").trim();
-  const middleName = String(formData.get("middleName") || "").trim();
-  const lastName = String(formData.get("lastName") || "").trim();
-  const stateOfOrigin = String(formData.get("state") || "").trim();
-  if (!firstName || !lastName || !stateOfOrigin) {
-    return { error: "First name, last name and state of origin are required." };
+  const bankName = String(formData.get("bankName") || "").trim();
+  const accountNumber = String(formData.get("accountNumber") || "").trim();
+  const accountName = String(formData.get("accountName") || "").trim();
+  if (!bankName || !accountNumber || !accountName) {
+    return { error: "Bank name, account number and account name are required." };
   }
 
   const settings = await getReferralSettings();
   if (!settings.enabled || !settings.agentsEnabled || !settings.agentApplicationsOpen) {
-    return { error: "Independent agent registration is currently closed." };
+    return { error: "This offer is no longer available for now. Please check back later." };
   }
 
   const supabase = await createClient();
@@ -277,19 +231,6 @@ export async function applyAsAgent(formData: FormData): Promise<AuthResult> {
     return { error: "Admin accounts cannot apply as agents." };
   }
 
-  const { error: stateErr } = await admin
-    .from("profiles")
-    .update({ state_of_origin: stateOfOrigin })
-    .eq("id", user.id);
-  if (stateErr) return { error: `Profile update error: ${stateErr.message}` };
-
-  const agentDetails = {
-    first_name: firstName,
-    middle_name: middleName || null,
-    last_name: lastName,
-    state: stateOfOrigin,
-  };
-
   const { data: existing } = await admin
     .from("referral_profiles")
     .select("*")
@@ -309,9 +250,11 @@ export async function applyAsAgent(formData: FormData): Promise<AuthResult> {
     const { error: upErr } = await admin
       .from("referral_profiles")
       .update({
-        ...agentDetails,
         account_type: "agent",
         status: "pending",
+        bank_name: bankName,
+        account_number: accountNumber,
+        account_name: accountName,
         updated_at: new Date().toISOString(),
         review_note: null,
         reviewed_at: null,
@@ -327,10 +270,12 @@ export async function applyAsAgent(formData: FormData): Promise<AuthResult> {
   for (let i = 0; i < 5; i++) {
     const { error: rpErr } = await admin.from("referral_profiles").insert({
       user_id: user.id,
-      ...agentDetails,
       account_type: "agent",
       status: "pending",
       referral_code: code,
+      bank_name: bankName,
+      account_number: accountNumber,
+      account_name: accountName,
     });
     if (!rpErr) {
       lastErr = "";
@@ -372,21 +317,7 @@ export async function signInStudent(formData: FormData): Promise<AuthResult> {
     await supabase.auth.signOut();
     return { error: GENERIC_AUTH_ERROR };
   }
-  // Student-agent dual-role accounts always enter the Student Dashboard first.
-  // A separately configured agent-only profile enters the Agent Dashboard.
-  if (profile?.role === "agent") {
-    const admin = createAdminClient();
-    const { data: agentProfile } = await admin
-      .from("referral_profiles")
-      .select("status, account_type")
-      .eq("user_id", data.user.id)
-      .maybeSingle();
-    if (agentProfile?.account_type === "agent" && agentProfile.status === "active") {
-      redirect("/agent/dashboard");
-    }
-    await supabase.auth.signOut();
-    return { error: GENERIC_AUTH_ERROR };
-  }
+  // Student-agents (role student + referral_profiles) use /dashboard by default
   redirect("/dashboard");
 }
 

@@ -9,8 +9,6 @@ import { cn } from "@/lib/utils";
 
 export type AdminSettingsValues = {
   subscription_price: string;
-  subsequent_subscription_price: string;
-  referral_repeat_subscription_commission_enabled: string;
   bank_name: string;
   account_name: string;
   account_number: string;
@@ -90,8 +88,6 @@ export default function SettingsForm({
     startTransition(async () => {
       const fd = new FormData();
       fd.set("subscription_price", v.subscription_price);
-      fd.set("subsequent_subscription_price", v.subsequent_subscription_price);
-      fd.set("referral_repeat_subscription_commission_enabled", v.referral_repeat_subscription_commission_enabled === "true" ? "true" : "false");
       fd.set("bank_name", v.bank_name);
       fd.set("account_name", v.account_name);
       fd.set("account_number", v.account_number);
@@ -178,23 +174,6 @@ export default function SettingsForm({
         value={v.subscription_price}
         onChange={(e) => set("subscription_price")(e.target.value)}
       />
-
-      <Input
-        label="Subsequent subscription price (₦)"
-        type="number"
-        value={v.subsequent_subscription_price}
-        onChange={(e) => set("subsequent_subscription_price")(e.target.value)}
-        helperText="Charged to a student after their first approved subscription."
-      />
-      <label className="flex items-start gap-3 rounded-xl border border-border bg-surface p-3 text-sm">
-        <input
-          type="checkbox"
-          checked={v.referral_repeat_subscription_commission_enabled === "true"}
-          onChange={(e) => set("referral_repeat_subscription_commission_enabled")(e.target.checked ? "true" : "false")}
-          className="mt-0.5 h-4 w-4 accent-emerald-700"
-        />
-        <span><b className="block">Pay agents commission on subsequent subscriptions</b><span className="text-xs text-text-muted">Off by default. When enabled, qualifying agents can earn commission on renewals too.</span></span>
-      </label>
 
       <Input
         label="Telegram support link"

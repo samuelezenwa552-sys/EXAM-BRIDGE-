@@ -1,9 +1,36 @@
 import AdminHeader from "@/components/admin/AdminHeader";
 import Card from "@/components/ui/Card";
+import { adminListNotifications } from "@/lib/data/admin/reports";
 import NotificationComposer from "@/components/admin/NotificationComposer";
-import { adminListAnnouncements } from "@/lib/data/admin/reports";
+
 export const dynamic = "force-dynamic";
-export default async function AnnouncementsPage() {
-  const list = await adminListAnnouncements(100);
-  return <div><AdminHeader title="Announcements" subtitle="Broadcast to students and agents" /><div className="mx-auto max-w-2xl space-y-5 px-4 py-5 sm:px-6"><Card><NotificationComposer /></Card><section className="space-y-2"><h2 className="font-semibold">Recently sent</h2>{list.length === 0 ? <p className="py-6 text-center text-sm text-text-muted">No announcements sent yet.</p> : list.map((n: {id:string;title:string;body:string|null;audience:string;created_at:string}) => <Card key={n.id} padding="sm"><p className="text-sm font-semibold">{n.title}</p><p className="mt-1 text-xs text-text-secondary">{n.body}</p><p className="mt-2 text-[10px] text-text-muted">{n.audience === "both" ? "Students + Agents" : n.audience === "agent" ? "Agents" : "Students"} · {new Date(n.created_at).toLocaleString("en-NG")}</p></Card>)}</section></div></div>;
+
+export default async function AdminAnnouncementsPage() {
+  const list = await adminListNotifications(20);
+
+  return (
+    <div>
+      <AdminHeader title="Announcements" subtitle="Broadcast to students" />
+      <div className="px-4 sm:px-6 py-5 max-w-2xl mx-auto space-y-5">
+        <Card>
+          <p className="text-xs text-text-muted mb-3">
+            Announcements use the same notifications system.
+          </p>
+          <NotificationComposer />
+        </Card>
+        <div className="space-y-2">
+          {list.length === 0 ? (
+            <p className="text-sm text-text-muted text-center py-6">Nothing here yet.</p>
+          ) : (
+            list.map((n: { id: string; title: string; body: string | null; created_at: string }) => (
+              <Card key={n.id} padding="sm">
+                <p className="font-medium text-sm">{n.title}</p>
+                <p className="text-xs text-text-muted mt-0.5">{n.body}</p>
+              </Card>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }

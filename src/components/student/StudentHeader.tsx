@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
-import Logo from "@/components/brand/Logo";
 import {
   useStudentMenu,
   useStudentUser,
@@ -16,8 +15,6 @@ interface StudentHeaderProps {
   avatarUrl?: string | null;
   unreadCount?: number;
   onOpenSidebar?: () => void;
-  showLogo?: boolean;
-  unreadDotOnly?: boolean;
 }
 
 export default function StudentHeader({
@@ -28,12 +25,9 @@ export default function StudentHeader({
   avatarUrl,
   unreadCount = 0,
   onOpenSidebar,
-  showLogo = false,
-  unreadDotOnly = true,
 }: StudentHeaderProps) {
   const openFromContext = useStudentMenu();
   const user = useStudentUser();
-  const effectiveUnreadCount = unreadCount || user.unreadNotifications;
   const openSidebar = onOpenSidebar ?? openFromContext;
 
   const name = (userName && userName.trim()) || user.fullName || "Student";
@@ -62,11 +56,6 @@ export default function StudentHeader({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
-        {showLogo && (
-          <Link href="/dashboard" aria-label="Exam Bridge home" className="flex shrink-0 items-center">
-            <Logo size={34} />
-          </Link>
-        )}
         {showBack ? (
           <Link
             href={backHref}
@@ -99,17 +88,8 @@ export default function StudentHeader({
               d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
             />
           </svg>
-          {effectiveUnreadCount > 0 && (
-            unreadDotOnly ? (
-              <span
-                className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white"
-                aria-label={`${effectiveUnreadCount} unread notifications`}
-              />
-            ) : (
-              <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-error px-1 text-[10px] font-bold text-white">
-                {effectiveUnreadCount > 9 ? "9+" : effectiveUnreadCount}
-              </span>
-            )
+          {(unreadCount > 0 || user.unreadCount > 0) && (
+            <span className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white" aria-label="Unread notifications" />
           )}
         </Link>
         <Link

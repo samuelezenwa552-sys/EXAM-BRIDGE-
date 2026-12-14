@@ -6,7 +6,7 @@ export type Profile = {
   full_name: string | null;
   email: string | null;
   phone: string | null;
-  role: "student" | "admin";
+  role: "student" | "admin" | "agent";
   status: "inactive" | "active" | "expired";
   subscription_expires_at: string | null;
   created_at: string;
@@ -87,7 +87,7 @@ export async function getCurrentProfileBrief(): Promise<ProfileBrief> {
   return {
     fullName:
       p?.full_name?.trim() ||
-      (p?.role === "admin" ? "Admin" : "Student"),
+      (p?.role === "admin" ? "Admin" : p?.role === "agent" ? "Agent" : "Student"),
     avatarUrl,
   };
 }

@@ -1,0 +1,19 @@
+ExamBridge referral payout + withdrawal correction
+
+Files in this ZIP are replacements only. Keep the existing project and replace the matching files at the same paths.
+
+Fixes:
+1. Agent withdrawal requests now call the existing request_agent_withdrawal(text) authenticated database RPC. The current restrictive RLS policy intentionally blocks direct client INSERTs; the previous code was inserting directly and therefore failed with the row-level security error.
+2. Admin payout preparation and completion now call the SECURITY DEFINER payout RPCs using the signed-in admin's Supabase session. Previously, the server action called those RPCs through the service-role client, which has no auth.uid(); the SQL functions consequently returned "Admin access required" even after the application-side admin check.
+3. Payout completion verifies that a receipt object exists in the private referral-receipts bucket and belongs to the selected payout. Completion still requires both the uploaded receipt and bank transaction reference.
+4. Admin commission selection now displays the referred student's name (or email fallback) and full student ID. Commission history also includes a student name column.
+5. Receipt upload validates accepted file types and a 10 MB maximum, and reports upload/network failures clearly.
+6. Existing agent receipt access remains in place through the signed private receipt link after a payout is marked paid.
+
+Database:
+- No new SQL migration is included. The source migration SUPABASE_AGENT_PORTAL_MIGRATION.sql already defines request_agent_withdrawal(text), and the live restrictive RLS policy confirms this migration's policy model is active.
+- Do not rerun the full referral setup or database schema scripts for this source correction.
+
+Important verification:
+- Build could not be run in this environment because npm dependency installation did not finish. Run `npm run build` locally before committing/deploying.
+- If the payout RPC still reports "Admin access required" after this patch, verify that the signed-in owner's public.profiles.role is exactly `admin` and that the deployed SQL function public.is_admin() checks that role. Do not weaken the RPC authorization or remove RLS policies.

@@ -1,3 +1,18 @@
-import {createClient} from "@/lib/supabase/server";import {redirect} from "next/navigation";import ApplyAsAgentForm from "@/components/referral/ApplyAsAgentForm";
-export const dynamic="force-dynamic";
-export default async function ReferralsPage(){const s=await createClient();const {data:{user}}=await s.auth.getUser();if(!user)redirect("/login");const {data:p}=await s.from("profiles").select("full_name,state_of_origin").eq("id",user.id).maybeSingle();const {data:a}=await s.from("referral_profiles").select("account_type,status,first_name,middle_name,last_name,state,review_note").eq("user_id",user.id).maybeSingle();if(a?.account_type==="agent"){if(a.status==="active")redirect("/agent/dashboard");return <div className="max-w-xl space-y-4 p-4 md:p-6"><h1 className="text-2xl font-bold">Agent Application</h1><p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Your agent application is {a.status}. {a.review_note||"You can continue using your student account while the application is reviewed."}</p></div>;}const names=(p?.full_name||"").split(" ");return <div className="max-w-xl space-y-4 p-4 md:p-6"><h1 className="text-2xl font-bold">Become an ExamBridge Agent</h1><ApplyAsAgentForm initial={{firstName:names[0]||"",middleName:names.length>2?names.slice(1,-1).join(" "):"",lastName:names.length>1?names[names.length-1]:"",state:p?.state_of_origin||""}}/></div>}
+import { getMyReferralDashboard } from "@/lib/actions/referral/core";
+import ReferralDashboardClient from "@/components/referral/ReferralDashboardClient";
+import { redirect } from "next/navigation";
+
+export const dynamic = "force-dynamic";
+
+export default async function ReferralsPage() {
+  const data = await getMyReferralDashboard();
+  if ("error" in data) {
+    if (data.error === "Not signed in") redirect("/login");
+    return (
+      <div className="p-6">
+        <p className="text-text-secondary">{data.error}</p>
+      </div>
+    );
+  }
+  return <ReferralDashboardClient data={data} />;
+}

@@ -114,41 +114,10 @@ export async function adminGetReportData() {
 
 export async function adminListNotifications(limit = 50) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return [];
   const { data } = await supabase
     .from("notifications")
-    .select("id, student_id, title, body, read, created_at, action_url, event_key")
-    .eq("student_id", user.id)
-    .eq("audience", "admin")
+    .select("*")
     .order("created_at", { ascending: false })
     .limit(limit);
   return data || [];
-}
-
-export async function adminUnreadNotificationCount() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return 0;
-  const { count } = await supabase.from("notifications")
-    .select("id", { count: "exact", head: true })
-    .eq("student_id", user.id).eq("audience", "admin").eq("read", false);
-  return count || 0;
-}
-
-export async function adminListAnnouncements(limit = 30) {
-  const supabase = await createClient();
-  const { data } = await supabase.from("notifications")
-    .select("id, title, body, audience, created_at, event_key")
-    .in("audience", ["student", "agent"]).like("event_key", "announcement:%")
-    .order("created_at", { ascending: false }).limit(Math.max(limit * 20, 100));
-  type AnnouncementRow = { id: string; title: string; body: string | null; audience: "student" | "agent" | "both"; created_at: string; event_key: string | null };
-  const unique = new Map<string, AnnouncementRow>();
-  for (const row of (data || []) as AnnouncementRow[]) {
-    if (!row.event_key) continue;
-    const existing = unique.get(row.event_key);
-    if (!existing) unique.set(row.event_key, { ...row });
-    else if (existing.audience !== row.audience) existing.audience = "both";
-  }
-  return Array.from(unique.values()).slice(0, limit);
 }

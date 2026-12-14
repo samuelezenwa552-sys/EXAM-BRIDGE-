@@ -12,7 +12,7 @@ interface StudentSidebarProps {
   userName?: string;
   avatarUrl?: string | null;
   isSubscribed?: boolean;
-  agentStatus?: string | null;
+  unreadCount?: number;
 }
 
 const mainNav = [
@@ -22,7 +22,7 @@ const mainNav = [
   { href: "/downloads", label: "Downloads" },
   { href: "/progress", label: "Progress" },
   { href: "/results", label: "Results" },
-  { href: "/referrals", label: "Become an Agent" },
+  { href: "/referrals", label: "Referrals" },
   { href: "/profile", label: "Profile" },
 ];
 
@@ -36,7 +36,7 @@ export default function StudentSidebar({
   userName = "Student",
   avatarUrl = null,
   isSubscribed = false,
-  agentStatus = null,
+  unreadCount = 0,
 }: StudentSidebarProps) {
   const pathname = usePathname();
   const isActive = (href: string) =>
@@ -63,11 +63,11 @@ export default function StudentSidebar({
 
       <aside
         className={cn(
-          "fixed lg:sticky top-0 left-0 z-50 h-screen w-[80%] max-w-[320px] lg:w-64 bg-[#087A3D] text-white border-r border-emerald-900 flex flex-col transition-transform duration-200 ease-out",
+          "fixed lg:sticky top-0 left-0 z-50 h-screen w-[80%] max-w-[320px] lg:w-64 bg-surface border-r border-border flex flex-col transition-transform duration-200 ease-out",
           open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
-        <div className="p-4 border-b border-white/20 flex items-center justify-between gap-2">
+        <div className="p-4 border-b border-border flex items-center justify-between gap-2">
           <Link
             href="/dashboard"
             className="flex items-center gap-2 min-w-0"
@@ -75,16 +75,16 @@ export default function StudentSidebar({
           >
             <Logo size={40} />
             <div className="min-w-0">
-              <p className="font-heading font-bold text-white text-sm leading-tight">
+              <p className="font-heading font-bold text-primary text-sm leading-tight">
                 Exam Bridge
               </p>
-              <p className="text-xs text-emerald-50/80 truncate">{userName}</p>
+              <p className="text-xs text-text-muted truncate">{userName}</p>
             </div>
           </Link>
           <button
             type="button"
             onClick={onClose}
-            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-white hover:bg-white/15 hover:text-white"
+            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-text-secondary hover:bg-primary-light hover:text-primary"
             aria-label="Close menu"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -99,7 +99,7 @@ export default function StudentSidebar({
         </div>
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-          {mainNav.filter((item) => item.href !== "/referrals" || !agentStatus).map((item) => (
+          {mainNav.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -107,16 +107,14 @@ export default function StudentSidebar({
               className={cn(
                 "flex items-center min-h-[44px] px-3 rounded-xl text-sm font-medium transition-colors",
                 isActive(item.href)
-                  ? "bg-white/20 text-white"
-                  : "text-white/90 hover:bg-white/15 hover:text-white"
+                  ? "bg-primary-light text-primary"
+                  : "text-text-secondary hover:bg-primary-light/60 hover:text-primary"
               )}
             >
               {item.label}
             </Link>
           ))}
-          {agentStatus === "active" && <Link href="/agent/dashboard" onClick={onClose} className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-semibold text-white hover:bg-white/15">Agent Dashboard</Link>}
-          {agentStatus === "pending" && <div className="px-3 py-2 text-xs text-amber-200">Agent application pending</div>}
-          <div className="pt-3 mt-2 border-t border-white/20 space-y-1">
+          <div className="pt-3 mt-2 border-t border-border space-y-1">
             {(isSubscribed ? secondaryNavBase : [...secondaryNavBase, { href: "/subscribe", label: "Subscribe" }]).map((item) => (
               <Link
                 key={item.href}
@@ -125,28 +123,29 @@ export default function StudentSidebar({
                 className={cn(
                   "flex items-center min-h-[44px] px-3 rounded-xl text-sm font-medium transition-colors",
                   isActive(item.href)
-                    ? "bg-white/20 text-white"
-                    : "text-white/90 hover:bg-white/15 hover:text-white"
+                    ? "bg-primary-light text-primary"
+                    : "text-text-secondary hover:bg-primary-light/60 hover:text-primary"
                 )}
               >
                 {item.label}
+                {item.href === "/notifications" && unreadCount > 0 && <span className="ml-auto h-2 w-2 rounded-full bg-red-600" aria-label="Unread notifications" />}
               </Link>
             ))}
           </div>
         </nav>
 
-        <div className="p-3 border-t border-white/20">
+        <div className="p-3 border-t border-border">
           <Link
             href="/profile"
             onClick={onClose}
-            className="flex items-center gap-3 min-h-[52px] px-2 rounded-xl hover:bg-white/15"
+            className="flex items-center gap-3 min-h-[52px] px-2 rounded-xl hover:bg-primary-light/50"
           >
             <Avatar initials={initials} src={avatarUrl} size="md" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white truncate">
+              <p className="text-sm font-semibold text-text-primary truncate">
                 {userName}
               </p>
-              <p className="text-xs text-emerald-50/75">View profile</p>
+              <p className="text-xs text-text-muted">View profile</p>
             </div>
           </Link>
         </div>

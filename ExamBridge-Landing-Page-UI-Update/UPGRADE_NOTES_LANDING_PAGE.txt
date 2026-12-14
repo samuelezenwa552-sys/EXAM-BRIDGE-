@@ -1,0 +1,16 @@
+ExamBridge Landing Page UI Update
+
+Changed file:
+- src/app/(public)/page.tsx
+
+Changes:
+- Header now shows the logo/brand and a bold Login link only.
+- Hero has a small academic mark, ExamBridge Academy label, updated typography and one Register call-to-action.
+- Existing landing hero image path and image are unchanged.
+- What We Do cards have distinct video, PDF and CBT icon treatments; existing headings and descriptions are preserved.
+- Public Subjects section and its database query have been removed from the landing page.
+- How It Works retains the same three steps with redesigned cards and icons.
+- Closing slogan and footer have been restyled. Footer navigation links removed; brand and copyright retained.
+
+No SQL or database changes are included or required for this landing-page-only update.
+No student, agent or admin dashboard pages were changed.

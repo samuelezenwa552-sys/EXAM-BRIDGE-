@@ -1,0 +1,3 @@
+ExamBridge notification build correction
+
+Replace src/lib/actions/referral/core.ts with the file in this ZIP. This adds the missing notifyAdmins import required by the withdrawal alert added in the notification upgrade. No SQL changes are required for this correction.

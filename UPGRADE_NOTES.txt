@@ -1,0 +1,32 @@
+EXAMBRIDGE REFERRAL WITHDRAWAL + MANUAL PAYOUT UPGRADE
+
+This update connects agent withdrawal requests to the existing manual commission payout process.
+
+IMPORTANT ORDER
+1. Back up the Supabase database.
+2. Open EXAMBRIDGE_WITHDRAWAL_PAYOUT_LINK.sql in Supabase SQL Editor.
+3. Review and run the migration ONCE. It adds referral_withdrawal_requests.payout_id and updates the two payout RPC functions.
+4. Copy the included src folder into the project root, preserving folders, and replace files.
+5. Run npm run build locally.
+6. Only after the build passes, commit and push.
+
+WORKFLOW
+- Agent sees available, reserved/awaiting-transfer, paid total, and paid-this-month balances.
+- Agent requests withdrawal of the full available unpaid commission balance.
+- Admin sees the request on that agent's admin detail page.
+- Admin selects the eligible first-subscription commissions. The selected amount must match the withdrawal request amount.
+- Preparing payout reserves commissions and links the withdrawal request to the payout. It does NOT mark them paid.
+- The admin's upload/complete panel remains available after refresh because pending payouts are loaded from the database.
+- Completion requires an uploaded receipt and transaction reference. The database transaction marks the payout, commissions and linked withdrawal request paid together.
+- Cancelling a pending payout releases reserved commissions and returns its linked withdrawal request to requested.
+- Agent Payments & Receipts lists completed receipts with student names, emails, full student IDs and transaction reference.
+
+FIRST-SUBSCRIPTION RULE
+The existing one-first-commission-per-student uniqueness rule is preserved. This update does not create repeat-subscription commissions.
+
+FILES
+- 7 replacement source files under src/
+- EXAMBRIDGE_WITHDRAWAL_PAYOUT_LINK.sql
+
+TESTING NOTE
+The source snapshot was patched, but a production build could not be run in this environment because the dependency installation timed out. Run npm run build locally before deployment. Do not deploy before applying the SQL migration, because the updated admin page reads the new payout_id column.

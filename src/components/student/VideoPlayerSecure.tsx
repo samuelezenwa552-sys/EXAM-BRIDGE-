@@ -14,7 +14,6 @@ import {
   setActiveCacheKey,
   type CacheMeta,
 } from "@/lib/offline/cache";
-import { getOfflineIdentity } from "@/lib/offline/identity";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 import CoverThumb from "@/components/shared/CoverThumb";
@@ -389,7 +388,6 @@ export default function VideoPlayerSecure({
       const blob = new Blob(chunks, { type: "video/mp4" });
       const meta: CacheMeta = {
         materialId: material.id,
-        ownerId: getOfflineIdentity()?.userId,
         type: "video",
         title: material.title,
         size: blob.size,

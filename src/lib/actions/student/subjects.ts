@@ -36,22 +36,3 @@ export async function saveMySubjects(
   revalidatePath("/profile");
   return { success: true };
 }
-
-
-/** Add one published subject to the signed-in student's personal list. */
-export async function addMySubject(subjectId: string): Promise<SubjectsResult> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "You must be signed in." };
-  const { data: subject } = await supabase.from("subjects").select("id")
-    .eq("id", subjectId).eq("is_active", true).maybeSingle();
-  if (!subject) return { error: "This subject is no longer available." };
-  const { error } = await supabase.from("student_subjects").upsert(
-    { student_id: user.id, subject_id: subjectId },
-    { onConflict: "student_id,subject_id", ignoreDuplicates: true }
-  );
-  if (error) return { error: error.message };
-  revalidatePath("/subjects");
-  revalidatePath("/dashboard");
-  return { success: true };
-}

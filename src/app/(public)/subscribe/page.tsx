@@ -41,14 +41,7 @@ export default async function SubscribePage() {
     }
   }
 
-  let isRenewal = false;
-  if (profile) {
-    const supabase = await createClient();
-    const { count } = await supabase.from("payments").select("id", { count: "exact", head: true })
-      .eq("student_id", profile.id).in("status", ["approved", "paid"]);
-    isRenewal = (count || 0) > 0;
-  }
-  const price = Number(isRenewal ? settings.subsequent_subscription_price : settings.subscription_price) || 0;
+  const price = Number(settings.subscription_price || 0) || 0;
   const automated =
     settings.payment_mode === "flutterwave" &&
     Boolean(settings.flutterwave_public_key);
@@ -74,7 +67,7 @@ export default async function SubscribePage() {
             <span className="text-base font-semibold text-[#D1FAE5]">/ month</span>
           </p>
           <p className="text-[13px] text-[#D1FAE5] mt-2">
-            {isRenewal ? "Your renewal subscription amount." : "Your first subscription amount."} Videos, PDF notes and CBT practice — with offline downloads.
+            Videos, PDF notes and unlimited CBT practice — with offline downloads.
           </p>
         </div>
 

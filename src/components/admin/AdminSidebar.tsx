@@ -27,7 +27,7 @@ const navSections = [
       { href: "/admin/users", label: "Students" },
       { href: "/admin/subscriptions", label: "Subscriptions" },
       { href: "/admin/payments", label: "Payments" },
-      { href: "/admin/referrals", label: "Referrer Management" },
+      { href: "/admin/referrals", label: "Referrals" },
     ],
   },
   {
@@ -82,11 +82,11 @@ export default function AdminSidebar({
 
       <aside
         className={cn(
-          "fixed lg:sticky top-0 left-0 z-50 h-screen w-[80%] max-w-[320px] lg:w-64 bg-[#087A3D] text-white border-r border-emerald-900 flex flex-col transition-transform duration-200 ease-out",
+          "fixed lg:sticky top-0 left-0 z-50 h-screen w-[80%] max-w-[320px] lg:w-64 bg-surface border-r border-border flex flex-col transition-transform duration-200 ease-out",
           open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
-        <div className="p-4 border-b border-white/20 flex items-center justify-between gap-2">
+        <div className="p-4 border-b border-border flex items-center justify-between gap-2">
           <Link
             href="/admin/dashboard"
             className="flex items-center gap-2 min-w-0"
@@ -94,10 +94,10 @@ export default function AdminSidebar({
           >
             <Logo size={40} />
             <div className="min-w-0">
-              <p className="font-heading font-bold text-white text-sm leading-tight truncate">
+              <p className="font-heading font-bold text-primary text-sm leading-tight truncate">
                 Exam Bridge
               </p>
-              <p className="text-[10px] text-emerald-50/80 uppercase tracking-wide">
+              <p className="text-[10px] text-text-muted uppercase tracking-wide">
                 Admin
               </p>
             </div>
@@ -105,7 +105,7 @@ export default function AdminSidebar({
           <button
             type="button"
             onClick={onClose}
-            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-white hover:bg-white/15 hover:text-white"
+            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-text-secondary hover:bg-primary-light hover:text-primary"
             aria-label="Close menu"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -122,7 +122,7 @@ export default function AdminSidebar({
         <nav className="flex-1 overflow-y-auto p-3 space-y-4">
           {navSections.map((section) => (
             <div key={section.label}>
-              <p className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-50/75">
+              <p className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
                 {section.label}
               </p>
               <ul className="space-y-0.5">
@@ -136,8 +136,8 @@ export default function AdminSidebar({
                         className={cn(
                           "block px-3 py-2.5 rounded-lg text-sm font-medium transition-colors min-h-[44px] flex items-center",
                           active
-                            ? "bg-white/20 text-white"
-                            : "text-white/90 hover:bg-white/15 hover:text-white"
+                            ? "bg-primary-light text-primary"
+                            : "text-text-secondary hover:bg-accent-light/70 hover:text-primary"
                         )}
                       >
                         {item.label}
@@ -150,18 +150,18 @@ export default function AdminSidebar({
           ))}
         </nav>
 
-        <div className="p-3 border-t border-white/20">
+        <div className="p-3 border-t border-border">
           <Link
             href="/admin/profile"
             onClick={onClose}
-            className="flex items-center gap-3 min-h-[52px] px-2 rounded-xl hover:bg-white/15"
+            className="flex items-center gap-3 min-h-[52px] px-2 rounded-xl hover:bg-primary-light/50"
           >
             <Avatar initials={initials} src={avatarUrl} size="md" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white truncate">
+              <p className="text-sm font-semibold text-text-primary truncate">
                 {userName}
               </p>
-              <p className="text-xs text-emerald-50/75">View profile</p>
+              <p className="text-xs text-text-muted">View profile</p>
             </div>
           </Link>
         </div>

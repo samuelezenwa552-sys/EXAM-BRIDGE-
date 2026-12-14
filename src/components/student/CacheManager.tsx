@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
-import { purgeExpiredCache } from "@/lib/offline/cache";
+import { getMySubscriptionStatus } from "@/lib/actions/student/materials";
+import { purgeAllCache, purgeExpiredCache } from "@/lib/offline/cache";
 
 export default function CacheManager() {
   useEffect(() => {
     void (async () => {
       try {
-        await purgeExpiredCache();
+        const status = await getMySubscriptionStatus();
+        if (!status.active) await purgeAllCache();
+        else await purgeExpiredCache();
       } catch {
         /* ignore */
       }

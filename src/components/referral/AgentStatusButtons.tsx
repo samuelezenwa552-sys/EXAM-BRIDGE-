@@ -7,25 +7,69 @@ import { useToast } from "@/components/ui/Toast";
 
 type AgentStatus = "active" | "rejected" | "suspended";
 
-export default function AgentStatusButtons({ userId, status }: { userId: string; status: string }) {
+const LABELS: Record<AgentStatus, string> = {
+  active: "active",
+  rejected: "rejected",
+  suspended: "suspended",
+};
+
+const SUCCESS_MESSAGES: Record<AgentStatus, string> = {
+  active: "Agent approved",
+  rejected: "Agent rejected",
+  suspended: "Agent suspended",
+};
+
+export default function AgentStatusButtons({ userId }: { userId: string }) {
   const router = useRouter();
   const { showToast } = useToast();
   const [pending, setPending] = useState(false);
-  async function handleStatus(next: AgentStatus) {
+  const [activeAction, setActiveAction] = useState<AgentStatus | null>(null);
+
+  async function handleStatus(status: AgentStatus) {
     if (pending) return;
-    const message = next === "active" ? "Approve this agent application?" : next === "rejected" ? "Reject this agent application?" : "Suspend this agent account?";
-    if (!window.confirm(message)) return;
+
     setPending(true);
+    setActiveAction(status);
+
     try {
-      const result = await setAgentStatus(userId, next);
-      if (result && "error" in result && result.error) showToast(result.error, "error");
-      else { showToast(next === "active" ? "Agent approved" : next === "rejected" ? "Agent rejected" : "Agent suspended", "success"); router.refresh(); }
-    } catch (err) { showToast(err instanceof Error ? err.message : "Failed to update agent status", "error"); }
-    finally { setPending(false); }
+      const result = await setAgentStatus(userId, status);
+
+      if (result && "error" in result && result.error) {
+        showToast(result.error, "error");
+        return;
+      }
+
+      if (result && "success" in result && result.success) {
+        showToast(SUCCESS_MESSAGES[status], "success");
+        router.refresh();
+        return;
+      }
+
+      showToast("Unexpected response from server", "error");
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to update agent status";
+      showToast(message, "error");
+    } finally {
+      setPending(false);
+      setActiveAction(null);
+    }
   }
-  return <div className="flex flex-wrap gap-2">
-    {status === "pending" && <><button disabled={pending} onClick={() => void handleStatus("active")} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Saving…" : "Approve application"}</button><button disabled={pending} onClick={() => void handleStatus("rejected")} className="rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50">Reject</button></>}
-    {status === "active" && <><span className="rounded-lg bg-green-50 px-3 py-2 text-sm font-semibold text-green-800">Agent approved</span><button disabled={pending} onClick={() => void handleStatus("suspended")} className="rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50">Suspend agent</button></>}
-    {(status === "rejected" || status === "suspended") && <><span className="rounded-lg border border-border px-3 py-2 text-sm capitalize">{status}</span><button disabled={pending} onClick={() => void handleStatus("active")} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Reapprove agent</button></>}
-  </div>;
+
+  return (
+    <div className="flex flex-wrap gap-1 items-center">
+      {(["active", "rejected", "suspended"] as const).map((status) => (
+        <button
+          key={status}
+          type="button"
+          disabled={pending}
+          aria-busy={pending && activeAction === status}
+          className="text-[10px] px-1.5 py-0.5 rounded border border-border capitalize disabled:opacity-50 disabled:cursor-not-allowed hover:bg-page"
+          onClick={() => void handleStatus(status)}
+        >
+          {pending && activeAction === status ? "…" : LABELS[status]}
+        </button>
+      ))}
+    </div>
+  );
 }

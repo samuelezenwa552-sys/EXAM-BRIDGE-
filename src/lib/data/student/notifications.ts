@@ -7,7 +7,6 @@ export async function listNotificationsForStudent(studentId: string) {
       .from("notifications")
       .select("*")
       .eq("student_id", studentId)
-      .or("audience.eq.student,audience.is.null")
       .order("created_at", { ascending: false })
       .limit(50);
     return data || [];

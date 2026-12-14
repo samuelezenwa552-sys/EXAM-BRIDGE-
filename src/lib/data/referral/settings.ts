@@ -13,7 +13,7 @@ export type ReferralSettings = {
   minReferralsCount: number;
   partialPayoutsAllowed: boolean;
   bulkPayoutsEnabled: boolean;
-  repeatSubscriptionCommissionEnabled: boolean;
+  subsequentSubscriptionCommission: boolean;
 };
 
 const DEFAULTS: ReferralSettings = {
@@ -28,7 +28,7 @@ const DEFAULTS: ReferralSettings = {
   minReferralsCount: 0,
   partialPayoutsAllowed: true,
   bulkPayoutsEnabled: true,
-  repeatSubscriptionCommissionEnabled: false,
+  subsequentSubscriptionCommission: false,
 };
 
 function bool(v: string | null | undefined, d: boolean) {
@@ -82,9 +82,9 @@ export async function getReferralSettings(): Promise<ReferralSettings> {
         map.get("referral_bulk_payouts_enabled"),
         DEFAULTS.bulkPayoutsEnabled
       ),
-      repeatSubscriptionCommissionEnabled: bool(
-        map.get("referral_repeat_subscription_commission_enabled"),
-        DEFAULTS.repeatSubscriptionCommissionEnabled
+      subsequentSubscriptionCommission: bool(
+        map.get("referral_subsequent_subscription_commission"),
+        DEFAULTS.subsequentSubscriptionCommission
       ),
     };
   } catch {

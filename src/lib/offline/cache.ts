@@ -1,12 +1,13 @@
 "use client";
 
+import { createClient } from "@/lib/supabase/client";
+
 const DB_NAME = "exam-bridge-cache";
 const STORE = "files";
 const VERSION = 1;
 
 export type CacheMeta = {
   materialId: string;
-  ownerId?: string;
   type: "video" | "pdf" | "image" | "document";
   title: string;
   size: number;
@@ -15,6 +16,8 @@ export type CacheMeta = {
   subjectTitle?: string;
   topicTitle?: string;
   coverUrl?: string | null;
+  /** Supabase account that owns this local copy. */
+  ownerId?: string;
 };
 
 type CacheRecord = { key: string; blob: Blob; meta: CacheMeta };
@@ -44,11 +47,18 @@ export async function putFile(
   blob: Blob,
   meta: CacheMeta
 ): Promise<void> {
+  // Downloads are only saved for an authenticated student. Store the account
+  // owner alongside the blob so offline login can show only that account's files.
+  const supabase = createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) throw new Error("Sign in before saving materials offline.");
+  const ownedMeta: CacheMeta = { ...meta, ownerId: user.id };
+
   await ensureSpace(blob.size);
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put({ key, blob, meta } satisfies CacheRecord);
+    tx.objectStore(STORE).put({ key, blob, meta: ownedMeta } satisfies CacheRecord);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
@@ -124,8 +134,10 @@ export async function purgeExpiredCache(): Promise<void> {
   const now = Date.now();
   const files = await listFiles();
   for (const f of files) {
-    const validUntil = f.meta.downloadedAt + 30 * 24 * 60 * 60 * 1000;
-    if (validUntil <= now) {
+    if (
+      f.meta.subscriptionExpiresAt !== null &&
+      f.meta.subscriptionExpiresAt < now
+    ) {
       await deleteFile(f.key);
     }
   }

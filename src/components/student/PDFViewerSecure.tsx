@@ -16,7 +16,6 @@ import {
   setActiveCacheKey,
   type CacheMeta,
 } from "@/lib/offline/cache";
-import { getOfflineIdentity } from "@/lib/offline/identity";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 import CoverThumb from "@/components/shared/CoverThumb";
@@ -388,7 +387,6 @@ export default function PDFViewerSecure({
       const blob = await response.blob();
       const meta: CacheMeta = {
         materialId: material.id,
-        ownerId: getOfflineIdentity()?.userId,
         type: "pdf",
         title: material.title,
         size: blob.size,

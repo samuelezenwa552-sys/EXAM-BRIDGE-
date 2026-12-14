@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
-import Logo from "@/components/brand/Logo";
 import {
   useAdminMenu,
   useAdminUser,
@@ -15,7 +14,6 @@ interface AdminHeaderProps {
   onMenuClick?: () => void;
   userName?: string;
   avatarUrl?: string | null;
-  showLogo?: boolean;
 }
 
 export default function AdminHeader({
@@ -25,13 +23,11 @@ export default function AdminHeader({
   onMenuClick,
   userName,
   avatarUrl,
-  showLogo = false,
 }: AdminHeaderProps) {
   const openFromContext = useAdminMenu();
   const user = useAdminUser();
   const openSidebar = onMenuClick ?? openFromContext;
 
-  const unreadNotifications = user.unreadNotifications;
   const name = (userName && userName.trim()) || user.fullName || "Admin";
   const src =
     (avatarUrl && avatarUrl.trim()) || user.avatarUrl || null;
@@ -57,7 +53,6 @@ export default function AdminHeader({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          {showLogo && <Link href="/admin/dashboard" aria-label="Exam Bridge admin home" className="shrink-0 flex items-center"><Logo size={32} /></Link>}
           <div className="min-w-0">
             <h1 className="text-lg font-heading font-semibold text-text-primary truncate">
               {title}
@@ -72,10 +67,6 @@ export default function AdminHeader({
 
         <div className="flex items-center gap-2 flex-shrink-0">
           {actions}
-          <Link href="/admin/notifications" aria-label={`Admin notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ""}`} className="relative flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-text-secondary hover:bg-primary-light hover:text-primary">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
-            {unreadNotifications > 0 && <span aria-label={`${unreadNotifications} unread notifications`} className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white" />}
-          </Link>
           <Link
             href="/admin/profile"
             className="flex items-center gap-2 pl-2 border-l border-border min-h-[44px]"

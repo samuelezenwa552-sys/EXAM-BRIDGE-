@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/actions/admin/guard";
-import { nairaToKobo } from "@/lib/data/referral/settings";
+import { getReferralSettings } from "@/lib/data/referral/settings";
 
 function adminClient() {
   try {
@@ -35,6 +35,8 @@ export async function saveReferralSettings(formData: FormData) {
   const auth = await requireAdmin();
   if (!auth.ok) return { error: auth.error };
   const supabase = await createClient();
+  const { data: oldRows } = await supabase.from("settings").select("key, value").like("key", "referral_%");
+  const previous = new Map((oldRows || []).map((row: { key: string; value: string }) => [row.key, row.value]));
 
   const pairs: [string, string][] = [
     ["referral_enabled", formData.get("referral_enabled") === "on" ? "true" : "false"],
@@ -79,15 +81,43 @@ export async function saveReferralSettings(formData: FormData) {
       formData.get("referral_bulk_payouts_enabled") === "on" ? "true" : "false",
     ],
     [
-      "referral_repeat_subscription_commission_enabled",
-      formData.get("referral_repeat_subscription_commission_enabled") === "on" ? "true" : "false",
+      "referral_subsequent_subscription_commission",
+      formData.get("referral_subsequent_subscription_commission") === "on" ? "true" : "false",
     ],
   ];
 
   for (const [key, value] of pairs) {
-    await supabase.from("settings").upsert({ key, value }, { onConflict: "key" });
+    const { error } = await supabase.from("settings").upsert({ key, value }, { onConflict: "key" });
+    if (error) return { error: `Could not save ${key}: ${error.message}` };
+  }
+  const changed = (key: string, value: string) => previous.has(key) && previous.get(key) !== value;
+  const studentChanged = changed("referral_students_enabled", pairs.find(([key]) => key === "referral_students_enabled")![1]);
+  const agentChanged = changed("referral_agents_enabled", pairs.find(([key]) => key === "referral_agents_enabled")![1]);
+  const masterChanged = changed("referral_enabled", pairs.find(([key]) => key === "referral_enabled")![1]);
+  if (studentChanged || agentChanged || masterChanged) {
+    const notifyIds = new Set<string>();
+    if (studentChanged || masterChanged) {
+      const { data: students } = await supabase.from("profiles").select("id").eq("role", "student");
+      for (const row of students || []) notifyIds.add(row.id);
+    }
+    if (agentChanged || masterChanged) {
+      const { data: agents } = await supabase.from("referral_profiles").select("user_id").eq("account_type", "agent");
+      for (const row of agents || []) notifyIds.add(row.user_id);
+    }
+    const programmeEnabled = pairs.find(([key]) => key === "referral_enabled")![1] === "true";
+    const studentEnabled = pairs.find(([key]) => key === "referral_students_enabled")![1] === "true";
+    const agentEnabled = pairs.find(([key]) => key === "referral_agents_enabled")![1] === "true";
+    const noticeTitle = !programmeEnabled ? "Referral programme temporarily unavailable" : "Referral programme settings updated";
+    const noticeBody = !programmeEnabled
+      ? "The referral programme is temporarily unavailable. Your account and previous referral records remain safe. Please check back later."
+      : [studentChanged ? `Student referrals are now ${studentEnabled ? "enabled" : "paused"}.` : "", agentChanged ? `The agent programme is now ${agentEnabled ? "enabled" : "paused"}.` : "", masterChanged ? "The main referral programme has been re-enabled." : ""] .filter(Boolean).join(" ") || "Referral programme settings have changed. Check your dashboard for current availability.";
+    const rows = [...notifyIds].map((id) => ({ student_id: id, title: noticeTitle, body: noticeBody, read: false }));
+    if (rows.length) await supabase.from("notifications").insert(rows);
   }
   revalidatePath("/admin/referrals/settings");
+  revalidatePath("/referrals");
+  revalidatePath("/agent/dashboard");
+  revalidatePath("/notifications");
   return { success: true as const };
 }
 
@@ -98,9 +128,8 @@ export async function setAgentStatus(
 ) {
   const auth = await requireAdmin();
   if (!auth.ok) return { error: auth.error };
-  const admin = adminClient();
-  if (!admin) return { error: "Admin database access is unavailable. Check the server configuration." };
-  const { data: updated, error } = await admin
+  const admin = adminClient() || (await createClient());
+  const { error } = await admin
     .from("referral_profiles")
     .update({
       status,
@@ -110,11 +139,8 @@ export async function setAgentStatus(
       updated_at: new Date().toISOString(),
     })
     .eq("user_id", userId)
-    .eq("account_type", "agent")
-    .select("user_id")
-    .maybeSingle();
-  if (error) return { error: `Could not update agent status: ${error.message}` };
-  if (!updated) return { error: "No matching agent application was found. Refresh the list and try again." };
+    .eq("account_type", "agent");
+  if (error) return { error: error.message };
 
   const titles: Record<string, string> = {
     active: "Agent application approved",
@@ -127,18 +153,18 @@ export async function setAgentStatus(
     title: titles[status] || "Agent status updated",
     body: note || titles[status] || "Your agent status was updated.",
     read: false,
-    audience: "agent",
-    action_url: status === "active" ? "/agent/dashboard" : "/referrals",
   });
   await audit(admin as never, auth.userId!, "agent_status", "referral_profile", userId, {
     status,
   });
   revalidatePath("/admin/referrals");
-  revalidatePath(`/admin/referrals/${userId}`);
-  revalidatePath("/admin/dashboard");
   return { success: true as const };
 }
 
+function payoutRef() {
+  const n = Date.now().toString().slice(-6);
+  return `PAY-${n}`;
+}
 
 /** Prepare a payout: reserve selected unpaid commissions. */
 export async function preparePayout(input: {
@@ -150,27 +176,72 @@ export async function preparePayout(input: {
   const admin = adminClient();
   if (!admin) return { error: "Admin client unavailable" };
   if (!input.commissionIds.length) return { error: "Select at least one commission" };
+  const referralSettings = await getReferralSettings();
+  if (!referralSettings.bulkPayoutsEnabled && input.commissionIds.length > 1) {
+    return { error: "Bulk payouts are disabled. Process one commission at a time." };
+  }
 
-  // Call the SECURITY DEFINER RPC with the signed-in user's Supabase session.
-  // A service-role client has no auth.uid(), so the database correctly rejects it.
-  const sessionClient = await createClient();
-  const { data: prepared, error: pErr } = await sessionClient.rpc("referral_prepare_payout", {
-    p_recipient_user_id: input.recipientUserId,
-    p_commission_ids: input.commissionIds,
-  });
-  if (pErr) return { error: pErr.message };
-  const row = Array.isArray(prepared) ? prepared[0] : prepared;
-  if (!row?.payout_id) return { error: "Could not prepare payout" };
-  const payout = {
-    id: row.payout_id as string,
-    reference: row.payout_reference as string,
-    amount_kobo: Number(row.payout_amount_kobo),
-    commission_count: Number(row.payout_commission_count),
-  };
+  const { data: commissions, error: cErr } = await admin
+    .from("referral_commissions")
+    .select("*")
+    .in("id", input.commissionIds)
+    .eq("referrer_user_id", input.recipientUserId)
+    .eq("status", "unpaid");
+  if (cErr) return { error: cErr.message };
+  if (!commissions?.length) return { error: "No eligible unpaid commissions" };
+  if (!referralSettings.partialPayoutsAllowed) {
+    const { data: allUnpaid, error: allErr } = await admin.from("referral_commissions").select("id").eq("referrer_user_id", input.recipientUserId).eq("status", "unpaid");
+    if (allErr) return { error: allErr.message };
+    const selected = new Set(input.commissionIds);
+    if ((allUnpaid || []).some((row) => !selected.has(row.id))) return { error: "Partial payouts are disabled. Select all unpaid commissions for this recipient." };
+  }
+
+  const { data: refProf } = await admin
+    .from("referral_profiles")
+    .select("*")
+    .eq("user_id", input.recipientUserId)
+    .single();
+  if (!refProf) return { error: "Recipient referral profile not found" };
+  if (!refProf.bank_name || !refProf.account_number || !refProf.account_name) {
+    return { error: "Recipient has not provided complete bank details" };
+  }
+
+  const amount = commissions.reduce((s, c) => s + Number(c.amount_kobo), 0);
+  const reference = payoutRef();
+
+  const { data: payout, error: pErr } = await admin
+    .from("referral_payouts")
+    .insert({
+      reference,
+      recipient_user_id: input.recipientUserId,
+      amount_kobo: amount,
+      commission_count: commissions.length,
+      status: "awaiting_transfer",
+      bank_name: refProf.bank_name,
+      account_number: refProf.account_number,
+      account_name: refProf.account_name,
+      created_by: auth.userId,
+    })
+    .select("*")
+    .single();
+  if (pErr || !payout) return { error: pErr?.message || "Failed to create payout" };
+
+  for (const c of commissions) {
+    await admin.from("referral_payout_items").insert({
+      payout_id: payout.id,
+      commission_id: c.id,
+      amount_kobo: c.amount_kobo,
+    });
+    await admin
+      .from("referral_commissions")
+      .update({ status: "reserved", payout_id: payout.id })
+      .eq("id", c.id)
+      .eq("status", "unpaid");
+  }
 
   await audit(admin, auth.userId!, "payout_prepared", "referral_payout", payout.id, {
-    amount_kobo: payout.amount_kobo,
-    count: payout.commission_count,
+    amount_kobo: amount,
+    count: commissions.length,
   });
   revalidatePath("/admin/referrals");
   return { success: true as const, payout };
@@ -200,12 +271,6 @@ export async function cancelPayout(payoutId: string) {
     .from("referral_payouts")
     .update({ status: "cancelled" })
     .eq("id", payoutId);
-
-  await admin
-    .from("referral_withdrawal_requests")
-    .update({ status: "requested", payout_id: null, reviewed_by: null, reviewed_at: null })
-    .eq("payout_id", payoutId)
-    .eq("status", "approved");
 
   await audit(admin, auth.userId!, "payout_cancelled", "referral_payout", payoutId, {});
   revalidatePath("/admin/referrals");
@@ -249,42 +314,61 @@ export async function completePayout(input: {
   if (!input.receiptPath?.trim()) return { error: "Receipt is required" };
   if (!input.transactionRef?.trim()) return { error: "Transaction reference is required" };
 
-  const { data: payout, error: payoutError } = await admin
+  const { data: payout } = await admin
     .from("referral_payouts")
-    .select("recipient_user_id, status")
+    .select("*")
     .eq("id", input.payoutId)
-    .maybeSingle();
-  if (payoutError || !payout) return { error: "Payout not found. Refresh and try again." };
-  if (payout.status === "paid" || payout.status === "cancelled") {
-    return { error: `This payout is already ${payout.status}.` };
-  }
-  const expectedPrefix = `${payout.recipient_user_id}/${input.payoutId}/`;
-  if (!input.receiptPath.startsWith(expectedPrefix)) {
-    return { error: "The uploaded receipt does not belong to this payout." };
-  }
-  const receiptName = input.receiptPath.slice(expectedPrefix.length);
-  const { data: receiptFiles, error: receiptError } = await admin.storage
-    .from("referral-receipts")
-    .list(`${payout.recipient_user_id}/${input.payoutId}`);
-  if (receiptError || !receiptFiles?.some((file) => file.name === receiptName)) {
-    return { error: "Receipt upload could not be verified. Upload the receipt again before completing payment." };
-  }
+    .single();
+  if (!payout) return { error: "Payout not found" };
+  if (payout.status === "paid") return { error: "Already paid" };
+  if (payout.status === "cancelled") return { error: "Payout was cancelled" };
 
-  // Use the authenticated session for the RPC so auth.uid() and the database
-  // admin check are evaluated against the actual administrator.
-  const sessionClient = await createClient();
-  const { error } = await sessionClient.rpc("referral_complete_payout", {
-    p_payout_id: input.payoutId,
-    p_receipt_path: input.receiptPath,
-    p_transaction_ref: input.transactionRef.trim(),
+  const now = new Date().toISOString();
+  const { error: uErr } = await admin
+    .from("referral_payouts")
+    .update({
+      status: "paid",
+      receipt_path: input.receiptPath,
+      transaction_ref: input.transactionRef.trim(),
+      completed_by: auth.userId,
+      completed_at: now,
+    })
+    .eq("id", input.payoutId)
+    .neq("status", "paid");
+  if (uErr) return { error: uErr.message };
+
+  await admin
+    .from("referral_commissions")
+    .update({ status: "paid", paid_at: now })
+    .eq("payout_id", input.payoutId)
+    .in("status", ["reserved", "unpaid"]);
+
+  // Atomic paid total (RPC defined in SETUP_REFERRAL_COMPLETE.sql)
+  const amountKobo = Number(payout.amount_kobo) || 0;
+  const { error: rpcErr } = await admin.rpc("referral_increment_total_paid", {
+    p_user_id: payout.recipient_user_id,
+    p_amount_kobo: amountKobo,
   });
-  if (error) return { error: error.message };
+  if (rpcErr) {
+    console.error("referral_increment_total_paid", rpcErr.message);
+  }
 
+  await admin.from("notifications").insert({
+    student_id: payout.recipient_user_id,
+    title: "Referral Commission Paid!",
+    body: `ExamBridge recorded a commission payment of ₦${(
+      amountKobo / 100
+    ).toLocaleString()} into your registered bank account. Payout reference: ${
+      payout.reference || payout.id
+    }.`,
+    read: false,
+  });
+
+  await audit(admin, auth.userId!, "payout_completed", "referral_payout", input.payoutId, {
+    amount_kobo: payout.amount_kobo,
+  });
   revalidatePath("/admin/referrals");
   revalidatePath("/admin/referrals/payouts");
-  revalidatePath("/agent/dashboard");
-  revalidatePath("/agent/earnings");
-  revalidatePath("/agent/receipts");
   return { success: true as const };
 }
 

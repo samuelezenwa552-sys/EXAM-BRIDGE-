@@ -1,0 +1,83 @@
+import { getReferrerAdminDetail } from "@/lib/data/referral/admin";
+import { formatNaira } from "@/lib/data/referral/money";
+import PayoutPanel from "@/components/referral/PayoutPanel";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminReferrerDetailPage({
+  params,
+}: {
+  params: Promise<{ userId: string }>;
+}) {
+  const { userId } = await params;
+  const detail = await getReferrerAdminDetail(userId);
+  if (!detail.profile) notFound();
+  const prof = detail.profile.profiles as
+    | { full_name?: string; email?: string; phone?: string }
+    | null;
+
+  return (
+    <div className="p-4 md:p-6 space-y-6 max-w-3xl">
+      <Link href="/admin/referrals" className="text-sm text-primary">
+        ← Back
+      </Link>
+      <div>
+        <h1 className="font-heading text-2xl font-bold">
+          {prof?.full_name || "Referrer"}
+        </h1>
+        <p className="text-sm text-text-secondary">
+          {prof?.email} · {prof?.phone || "no phone"}
+        </p>
+        <p className="text-xs text-text-muted mt-1 capitalize">
+          {detail.profile.account_type} · {detail.profile.status} ·{" "}
+          {detail.profile.referral_code}
+        </p>
+      </div>
+
+      <div className="rounded-xl border border-border bg-surface p-4 text-sm space-y-1">
+        <p>
+          <span className="text-text-muted">Bank:</span>{" "}
+          {detail.profile.bank_name || "—"}
+        </p>
+        <p>
+          <span className="text-text-muted">Account:</span>{" "}
+          {detail.profile.account_number || "—"}
+        </p>
+        <p>
+          <span className="text-text-muted">Name:</span>{" "}
+          {detail.profile.account_name || "—"}
+        </p>
+      </div>
+
+      <PayoutPanel
+        userId={userId}
+        unpaid={detail.unpaid.map((c) => ({
+          id: c.id,
+          amount_kobo: Number(c.amount_kobo),
+          referred_user_id: c.referred_user_id,
+          created_at: c.created_at,
+        }))}
+      />
+
+      <div className="rounded-xl border border-border bg-surface p-4">
+        <h2 className="font-heading font-semibold mb-2">All commissions</h2>
+        <ul className="space-y-2 text-sm">
+          {detail.commissions.map((c) => (
+            <li
+              key={c.id}
+              className="flex justify-between border-b border-border/50 pb-1"
+            >
+              <span className="capitalize">{c.status}</span>
+              <span>{formatNaira(Number(c.amount_kobo))}</span>
+            </li>
+          ))}
+          {detail.commissions.length === 0 && (
+            <li className="text-text-muted">None</li>
+          )}
+        </ul>
+      </div>
+    </div>
+  );
+}

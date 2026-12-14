@@ -81,19 +81,6 @@ export async function listMyPasskeys(): Promise<
   }[];
 }
 
-/** Returns the signed-in user's email only when they have a registered passkey. */
-export async function getMyPasskeyLoginEmail(): Promise<string | null> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email) return null;
-  const { data } = await supabase
-    .from("user_passkeys")
-    .select("id")
-    .eq("user_id", user.id)
-    .limit(1);
-  return data?.length ? user.email : null;
-}
-
 export async function startPasskeyRegistration(): Promise<
   | { success: true; options: Awaited<ReturnType<typeof generateRegistrationOptions>> }
   | ActionErr
@@ -111,20 +98,24 @@ export async function startPasskeyRegistration(): Promise<
 
   const { rpID, rpName } = getRpConfig();
 
+  const encodedUserId = new TextEncoder().encode(user.id);
+  const userIdBytes = new Uint8Array(new ArrayBuffer(encodedUserId.byteLength));
+  userIdBytes.set(encodedUserId);
+
   const options = await generateRegistrationOptions({
     rpName,
     rpID,
     userName: user.email,
     userDisplayName:
       (user.user_metadata?.full_name as string | undefined) || user.email,
-    userID: new TextEncoder().encode(user.id),
+    userID: userIdBytes,
     attestationType: "none",
     excludeCredentials: (existing || []).map((row: { credential_id: string }) => ({
       id: row.credential_id,
     })),
     authenticatorSelection: {
       residentKey: "preferred",
-      userVerification: "required",
+      userVerification: "preferred",
       authenticatorAttachment: "platform",
     },
   });
@@ -262,7 +253,7 @@ export async function startPasskeyLogin(email: string): Promise<
   const { rpID } = getRpConfig();
   const options = await generateAuthenticationOptions({
     rpID,
-    userVerification: "required",
+    userVerification: "preferred",
     allowCredentials: keys.map(
       (k: { credential_id: string; transports: string[] | null }) => ({
         id: k.credential_id,
@@ -372,20 +363,7 @@ export async function finishPasskeyLogin(
     return { success: false, error: otpError.message };
   }
 
-  let redirectTo = profile.role === "admin" ? "/admin/dashboard" : "/dashboard";
-  // Student-agent dual-role accounts start in the Student Dashboard.
-  // Only a distinct agent-only role starts in the Agent Dashboard.
-  if (profile.role === "agent") {
-    const { data: agentProfile } = await admin
-      .from("referral_profiles")
-      .select("status, account_type")
-      .eq("user_id", profile.id)
-      .maybeSingle();
-    if (agentProfile?.account_type === "agent" && agentProfile.status === "active") {
-      redirectTo = "/agent/dashboard";
-    } else {
-      return { success: false, error: "Agent access is not active for this account." };
-    }
-  }
+  const redirectTo =
+    profile.role === "admin" ? "/admin/dashboard" : "/dashboard";
   return { success: true, redirectTo };
 }

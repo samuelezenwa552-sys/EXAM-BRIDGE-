@@ -315,7 +315,6 @@ export default function ProfileHub({
         <LogoutButton variant="student" />
       </div>
 
-
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit profile">
         <div className="space-y-4">
           <Input
