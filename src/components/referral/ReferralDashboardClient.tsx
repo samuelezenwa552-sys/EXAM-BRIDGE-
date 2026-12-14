@@ -62,6 +62,7 @@ export default function ReferralDashboardClient({ data }: Props) {
     data.profile.account_number || ""
   );
   const [accountName, setAccountName] = useState(data.profile.account_name || "");
+  const isPendingAgent = data.profile.account_type === "agent" && data.profile.status === "pending";
   const isApprovedAgent = data.profile.account_type !== "agent" || data.profile.status === "active";
   const programmeAvailable = data.settings.enabled !== false && isApprovedAgent && (data.profile.account_type === "agent" ? data.settings.agentsEnabled !== false : data.settings.studentsEnabled !== false);
 
@@ -81,7 +82,7 @@ export default function ReferralDashboardClient({ data }: Props) {
 
   return (
     <div className="space-y-6 p-4 md:p-6 max-w-3xl mx-auto">
-      {!isApprovedAgent && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">Your independent agent application is awaiting admin approval. You can submit your bank details for verification, but your referral code and link will appear only after approval.</div>}
+      {isPendingAgent && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">Your independent agent application is awaiting admin approval. You can submit your bank details for verification, but your referral code and link will appear only after approval.</div>}
       {isApprovedAgent && !programmeAvailable && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">The referral programme is currently unavailable. Your account and previous referral records remain safe. Please check back later when the programme resumes.</div>}
       <div>
         <h1 className="font-heading text-2xl font-bold text-text-primary">

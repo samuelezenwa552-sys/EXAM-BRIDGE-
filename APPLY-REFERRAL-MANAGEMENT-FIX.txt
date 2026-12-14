@@ -1,0 +1,25 @@
+EXAMBRIDGE REFERRAL MANAGEMENT FIX
+
+This is a targeted source replacement patch for the current ExamBridge project.
+
+Replace the matching files in the project root with the files in this archive.
+No database migration is included or required for these source changes. The bank verification
+queue uses the existing public.referral_bank_change_requests table.
+
+Changes:
+- Admin sidebar label is now "Referral Management".
+- Admin page now has an Agent Applications queue with view/approve/reject/suspend controls.
+- Admin page now has a Bank Account Verification queue with approve/reject controls.
+- Admin detail page also provides agent application decision controls.
+- Admin data loading no longer silently converts query errors into empty lists; it displays errors.
+- Agent pending-approval notice is displayed once, not twice.
+- Admin actions revalidate relevant agent/admin pages.
+- Existing payout panel and commission management remain in place.
+
+After replacing files:
+  npm run build
+
+If successful:
+  git add -A
+  git commit -m "Improve referral management and agent bank verification"
+  git push origin main

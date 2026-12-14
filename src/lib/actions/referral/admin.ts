@@ -129,7 +129,7 @@ export async function setAgentStatus(
   const auth = await requireAdmin();
   if (!auth.ok) return { error: auth.error };
   const admin = adminClient() || (await createClient());
-  const { error } = await admin
+  const { data: updatedAgent, error } = await admin
     .from("referral_profiles")
     .update({
       status,
@@ -139,8 +139,11 @@ export async function setAgentStatus(
       updated_at: new Date().toISOString(),
     })
     .eq("user_id", userId)
-    .eq("account_type", "agent");
+    .eq("account_type", "agent")
+    .select("user_id")
+    .maybeSingle();
   if (error) return { error: error.message };
+  if (!updatedAgent) return { error: "No agent application was found for this user. Refresh the list and check the applicant record." };
 
   const titles: Record<string, string> = {
     active: "Agent application approved",
@@ -160,6 +163,9 @@ export async function setAgentStatus(
     status,
   });
   revalidatePath("/admin/referrals");
+  revalidatePath(`/admin/referrals/${userId}`);
+  revalidatePath("/agent/dashboard");
+  revalidatePath("/agent/account");
   return { success: true as const };
 }
 

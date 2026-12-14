@@ -5,6 +5,7 @@ import BankChangeReview from "@/components/referral/BankChangeReview";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import AgentStatusButtons from "@/components/referral/AgentStatusButtons";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +37,14 @@ export default async function AdminReferrerDetailPage({
         </p>
         <p className="text-xs text-text-muted mt-1 capitalize">
           {detail.profile.account_type} · {detail.profile.status} ·{" "}
-          {detail.profile.referral_code}
+          {detail.profile.status === "active" ? detail.profile.referral_code : "Referral code hidden until approval"}
         </p>
+        {detail.profile.account_type === "agent" && (
+          <div className="mt-3">
+            <p className="mb-2 text-sm font-semibold">Application decision</p>
+            <AgentStatusButtons userId={userId} />
+          </div>
+        )}
       </div>
 
       <div className="rounded-xl border border-border bg-surface p-4 text-sm space-y-1">
