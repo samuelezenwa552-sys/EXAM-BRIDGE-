@@ -1,3 +1,5 @@
+import BackNavigation from "@/components/shared/BackNavigation";
+import RealtimeRefresh from "@/components/shared/RealtimeRefresh";
 import type { Metadata } from "next";
 import { AdminMenuProvider } from "@/components/admin/AdminMenuContext";
 import AdminPwaMeta from "@/components/pwa/AdminPwaMeta";
@@ -31,6 +33,8 @@ export default async function AdminLayout({
 
   return (
     <AdminMenuProvider userName={brief.fullName} avatarUrl={brief.avatarUrl}>
+      <RealtimeRefresh />
+      <BackNavigation />
       {children}
       <AdminPwaMeta />
     </AdminMenuProvider>

@@ -1,3 +1,5 @@
+import BackNavigation from "@/components/shared/BackNavigation";
+import RealtimeRefresh from "@/components/shared/RealtimeRefresh";
 import { StudentMenuProvider } from "@/components/student/StudentMenuContext";
 import { getCurrentProfileBrief, getCurrentProfile, isSubscriptionActive } from "@/lib/data/profile";
 import OfflineBanner from "@/components/student/OfflineBanner";
@@ -39,6 +41,8 @@ export default async function StudentLayout({
       hasAgentAccess={hasAgentAccess}
     >
       <OfflineBanner />
+      <RealtimeRefresh />
+      <BackNavigation />
       {children}
     </StudentMenuProvider>
   );

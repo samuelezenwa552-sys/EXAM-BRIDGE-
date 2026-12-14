@@ -79,3 +79,34 @@ export async function markAdminEventNotificationsRead(eventKey: string) {
   revalidatePath("/admin/notifications");
   return { success: !error };
 }
+
+
+/** Delete one notification belonging to the authenticated admin. */
+export async function deleteAdminNotification(notificationId: string) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return { success: false as const, error: auth.error };
+  const db = await createClient();
+  const { error } = await db.from("notifications").delete()
+    .eq("id", notificationId).eq("student_id", auth.userId).eq("audience", "admin");
+  if (error) return { success: false as const, error: error.message };
+  revalidatePath("/admin/notifications");
+  return { success: true as const };
+}
+
+/** Delete selected or all notifications from this admin's own inbox only. */
+export async function deleteAdminNotifications(notificationIds?: string[]) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return { success: false as const, error: auth.error };
+  const db = await createClient();
+  let query = db.from("notifications").delete()
+    .eq("student_id", auth.userId).eq("audience", "admin");
+  if (Array.isArray(notificationIds)) {
+    const ids = [...new Set(notificationIds.filter((id) => typeof id === "string" && id.length > 0))];
+    if (!ids.length) return { success: false as const, error: "Select at least one notification." };
+    query = query.in("id", ids);
+  }
+  const { error } = await query;
+  if (error) return { success: false as const, error: error.message };
+  revalidatePath("/admin/notifications");
+  return { success: true as const };
+}

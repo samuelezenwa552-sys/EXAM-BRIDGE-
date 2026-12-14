@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { markAdminNotificationRead } from "@/lib/actions/admin/notifications";
+import { deleteAdminNotification, markAdminNotificationRead } from "@/lib/actions/admin/notifications";
 
 type Notification = {
   id: string;
@@ -30,6 +30,14 @@ export default function AdminNotificationItem({ notification }: { notification: 
     });
   }
 
+  function deleteNotification() {
+    if (!window.confirm("Delete this notification? This cannot be undone.")) return;
+    startTransition(async () => {
+      const result = await deleteAdminNotification(notification.id);
+      if (result.success) router.refresh();
+    });
+  }
+
   function openNotification() {
     startTransition(async () => {
       if (!read) {
@@ -54,6 +62,7 @@ export default function AdminNotificationItem({ notification }: { notification: 
       </button>
       {!read && <button type="button" disabled={pending} onClick={markRead} className="mt-2 text-xs font-semibold text-slate-600 underline disabled:opacity-50">Mark as read without opening</button>}
       {read && <span className="mt-2 block text-xs font-medium text-emerald-700">Read</span>}
+      <button type="button" disabled={pending} onClick={deleteNotification} className="mt-3 min-h-9 rounded-lg px-3 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete notification</button>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import Card from "@/components/ui/Card";
 import { createClient } from "@/lib/supabase/server";
 import MarkAdminNotificationsRead from "@/components/admin/MarkAdminNotificationsRead";
 import AdminNotificationGroupLink from "@/components/admin/AdminNotificationGroupLink";
-import AdminNotificationItem from "@/components/admin/AdminNotificationItem";
+import AdminNotificationManager from "@/components/admin/AdminNotificationManager";
 
 export const dynamic = "force-dynamic";
 
@@ -47,10 +47,7 @@ export default async function AdminNotificationsPage() {
         </div>
       </section>
       <MarkAdminNotificationsRead />
-      <section className="space-y-2">
-        <h2 className="font-heading text-lg font-bold">All notifications</h2>
-        {inbox.length === 0 ? <p className="py-6 text-center text-sm text-text-muted">No admin notifications yet.</p> : inbox.map((n) => <Card key={n.id} padding="sm"><AdminNotificationItem notification={n} /></Card>)}
-      </section>
+      <AdminNotificationManager notifications={inbox} />
     </div>
   </div>;
 }

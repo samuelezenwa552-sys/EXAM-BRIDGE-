@@ -1,5 +1,7 @@
+import BackNavigation from "@/components/shared/BackNavigation";
+import RealtimeRefresh from "@/components/shared/RealtimeRefresh";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import AgentProfileMenu from "@/components/referral/AgentProfileMenu";
 import { createClient } from "@/lib/supabase/server";
 import AgentSidebar from "@/components/referral/AgentSidebar";
 import LiveNotificationBell from "@/components/shared/LiveNotificationBell";
@@ -26,6 +28,8 @@ export default async function AgentLayout({ children }: { children: React.ReactN
 
   return (
     <div className="min-h-screen bg-page">
+      <RealtimeRefresh />
+      <BackNavigation />
       <header className="sticky top-0 z-[100] border-b border-emerald-100 bg-white/95 px-3 py-2.5 backdrop-blur sm:px-5">
         <div className="mx-auto flex max-w-7xl items-center gap-3">
           <div className="order-1 shrink-0"><AgentSidebar mode="mobile" /></div>
@@ -33,7 +37,7 @@ export default async function AgentLayout({ children }: { children: React.ReactN
             <p className="sr-only">Agent workspace</p>
           </div>
           <div className="order-3"><LiveNotificationBell href="/agent/notifications" initialCount={unreadCount} label="Agent notifications" /></div>
-          <Link href="/agent/account" aria-label="Agent profile" className="order-4 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-sm font-extrabold text-white ring-2 ring-emerald-100">{initials}</Link>
+          <AgentProfileMenu initials={initials} />
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-7xl gap-5 px-3 py-4 sm:px-5">
