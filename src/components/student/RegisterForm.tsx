@@ -8,94 +8,106 @@ import Button from "@/components/ui/Button";
 import { signUpStudent } from "@/app/actions/auth";
 import { NIGERIA_STATES } from "@/lib/constants/nigeria-states";
 
-export default function RegisterForm() {
+type SubjectOption = { id: string; name: string; letter: string; slug: string };
+
+export default function RegisterForm({ subjects = [] }: { subjects: SubjectOption[] }) {
   const searchParams = useSearchParams();
   const refCode = searchParams.get("ref") || "";
+  const [step, setStep] = useState<1 | 2>(1);
+  const [details, setDetails] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function continueToSubjects(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const next: Record<string, string> = {};
+    ["fullName", "email", "phone", "stateOfOrigin", "password", "confirmPassword", "terms"].forEach((key) => {
+      next[key] = String(data.get(key) || "");
+    });
+    if (!next.stateOfOrigin) return setError("Please select your state of origin.");
+    if (next.password.length < 6) return setError("Password must contain at least 6 characters.");
+    if (next.password !== next.confirmPassword) return setError("Passwords do not match.");
+    if (!next.terms) return setError("Please accept the terms of use.");
+    setDetails(next);
+    setError(null);
+    setStep(2);
+  }
+
+  async function finishRegistration(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!selected.length) return setError("Select at least one subject to continue.");
     setLoading(true);
     setError(null);
-    const formData = new FormData(e.currentTarget);
-    const password = String(formData.get("password") || "");
-    const confirm = String(formData.get("confirmPassword") || "");
-    const state = String(formData.get("stateOfOrigin") || "").trim();
-    if (!state) {
-      setError("Please select your state of origin");
-      setLoading(false);
-      return;
-    }
-    if (password !== confirm) {
-      setError("Passwords do not match");
-      setLoading(false);
-      return;
-    }
-    const result = await signUpStudent(formData);
-    if (result?.error) {
-      setError(result.error);
+    const formData = new FormData();
+    Object.entries(details).forEach(([key, value]) => formData.set(key, value));
+    formData.set("ref", refCode);
+    selected.forEach((id) => formData.append("subjectIds", id));
+    try {
+      const result = await signUpStudent(formData);
+      if (result?.error) setError(result.error);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Registration failed.";
+      if (!message.includes("NEXT_REDIRECT")) setError(message);
+    } finally {
       setLoading(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <input type="hidden" name="ref" value={refCode} />
-      {refCode ? (
-        <p className="text-xs text-primary bg-primary-light/50 rounded-lg px-3 py-2">
-          Referral code applied: <strong>{refCode}</strong>
-        </p>
-      ) : null}
-      {error && (
-        <div className="p-3 rounded-xl bg-red-50 text-error text-sm">{error}</div>
-      )}
-      <Input name="fullName" label="Full name" placeholder="Ada Okafor" required />
-      <Input name="email" type="email" label="Email" placeholder="you@email.com" required />
-      <Input name="phone" type="tel" label="Phone" placeholder="+234 800 000 0000" />
-      <div>
-        <label className="block text-sm font-medium text-text-primary mb-1.5">
-          State of Origin <span className="text-error">*</span>
-        </label>
-        <select
-          name="stateOfOrigin"
-          required
-          defaultValue=""
-          className="w-full h-11 rounded-lg border border-border bg-surface px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
-        >
-          <option value="" disabled>
-            Select your state
-          </option>
-          {NIGERIA_STATES.map((s) => (
-            <option key={s} value={s === "FCT" ? "FCT (Abuja)" : s}>
-              {s === "FCT" ? "FCT (Abuja)" : s}
-            </option>
-          ))}
-        </select>
+    <div className="space-y-4">
+      <div className="flex items-center gap-2" aria-label={`Registration step ${step} of 2`}>
+        <div className={`h-2 flex-1 rounded-full ${step >= 1 ? "bg-primary" : "bg-border"}`} />
+        <div className={`h-2 flex-1 rounded-full ${step >= 2 ? "bg-primary" : "bg-border"}`} />
+        <span className="text-xs font-bold text-primary">Step {step} of 2</span>
       </div>
-      <PasswordInput
-        name="password"
-        label="Password"
-        placeholder="Min 6 characters"
-        required
-        autoComplete="new-password"
-        minLength={6}
-      />
-      <PasswordInput
-        name="confirmPassword"
-        label="Confirm password"
-        required
-        autoComplete="new-password"
-        minLength={6}
-      />
-      <label className="flex items-start gap-2 text-sm text-text-secondary">
-        <input type="checkbox" name="terms" required className="mt-1" />
-        I agree to the terms of use
-      </label>
-      <Button type="submit" fullWidth loading={loading}>
-        Create account
-      </Button>
-    </form>
+      {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+      {step === 1 ? (
+        <form onSubmit={continueToSubjects} className="space-y-4">
+          <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-900">
+            Step 1: Enter your personal details. In Step 2, choose the subjects you want to study.
+          </p>
+          <input type="hidden" name="ref" value={refCode} />
+          <Input name="fullName" label="Full name" placeholder="Ada Okafor" required />
+          <Input name="email" type="email" label="Email" placeholder="you@email.com" required />
+          <Input name="phone" type="tel" label="Phone" placeholder="+234 800 000 0000" />
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-text-primary">State of Origin <span className="text-error">*</span></label>
+            <select name="stateOfOrigin" required defaultValue="" className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+              <option value="" disabled>Select your state</option>
+              {NIGERIA_STATES.map((state) => <option key={state} value={state === "FCT" ? "FCT (Abuja)" : state}>{state === "FCT" ? "FCT (Abuja)" : state}</option>)}
+            </select>
+          </div>
+          <PasswordInput name="password" label="Password" placeholder="Min 6 characters" required autoComplete="new-password" minLength={6} />
+          <PasswordInput name="confirmPassword" label="Confirm password" required autoComplete="new-password" minLength={6} />
+          <label className="flex items-start gap-2 text-sm text-text-secondary"><input type="checkbox" name="terms" required className="mt-1" />I agree to the terms of use</label>
+          <Button type="submit" fullWidth>Continue to subject selection</Button>
+        </form>
+      ) : (
+        <form onSubmit={finishRegistration} className="space-y-4">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+            <h2 className="font-bold text-primary-dark">Step 2: Choose your subjects</h2>
+            <p className="mt-1 text-sm text-emerald-900">The subjects you select will appear first under My Subjects. You can add or remove subjects later.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {subjects.map((subject) => {
+              const checked = selected.includes(subject.id);
+              return <label key={subject.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 transition ${checked ? "border-primary bg-emerald-50" : "border-border bg-white hover:border-primary/40"}`}>
+                <input type="checkbox" checked={checked} onChange={(e) => setSelected((old) => e.target.checked ? [...old, subject.id] : old.filter((id) => id !== subject.id))} className="h-5 w-5 accent-emerald-700" />
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">{subject.letter}</span>
+                <span className="font-semibold text-text-primary">{subject.name}</span>
+              </label>;
+            })}
+          </div>
+          {subjects.length === 0 && <p className="text-sm text-amber-800">There are no published subjects available yet. Please try again later.</p>}
+          <p className="text-sm font-semibold text-primary">{selected.length} subject{selected.length === 1 ? "" : "s"} selected</p>
+          <div className="flex gap-3">
+            <Button type="button" variant="outline" fullWidth onClick={() => { setError(null); setStep(1); }}>Back</Button>
+            <Button type="submit" fullWidth loading={loading} disabled={!selected.length || loading}>Create account</Button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
-

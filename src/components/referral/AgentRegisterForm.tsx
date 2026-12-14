@@ -33,9 +33,9 @@ export default function AgentRegisterForm() {
         return;
       }
       setSuccess(
-        "Your agent application was submitted and is pending admin approval."
+        "Your application has been submitted. Your agent account is awaiting admin approval. You can browse published subjects and topics while you wait; learning materials require a student subscription."
       );
-      setTimeout(() => router.push("/login"), 2500);
+      setTimeout(() => router.push("/register/agent/pending"), 1800);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       if (msg.includes("NEXT_REDIRECT") || msg.includes("Redirect")) {
@@ -48,12 +48,12 @@ export default function AgentRegisterForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+    <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-white via-emerald-50 to-amber-50 p-5 shadow-xl sm:p-7">
       {error && (
         <div className="p-3 rounded-xl bg-red-50 text-error text-sm">{error}</div>
       )}
       {success && (
-        <div className="p-3 rounded-xl bg-green-50 text-green-800 text-sm">{success}</div>
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-semibold leading-relaxed text-emerald-900">{success}</div>
       )}
       <p className="text-xs text-text-secondary">
         Already have a student account?{" "}

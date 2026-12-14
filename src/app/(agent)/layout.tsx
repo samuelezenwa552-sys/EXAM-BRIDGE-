@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import Logo from "@/components/brand/Logo";
+import AgentSidebar from "@/components/referral/AgentSidebar";
 
 export default async function AgentLayout({
   children,
@@ -56,6 +57,7 @@ export default async function AgentLayout({
           </div>
         </Link>
         <div className="flex items-center gap-3 text-sm">
+          <AgentSidebar mode="mobile" />
           <Link href="/agent/notifications" className="relative text-primary font-medium">
             Notifications
             {(unreadCount || 0) > 0 && <span className="ml-1 inline-flex h-2 w-2 rounded-full bg-red-600 align-middle" aria-label="Unread notifications" />}
@@ -66,7 +68,10 @@ export default async function AgentLayout({
           </span>
         </div>
       </header>
-      <main>{children}</main>
+      <div className="mx-auto flex w-full max-w-7xl gap-5 px-3 py-4 sm:px-5">
+        <AgentSidebar mode="desktop" />
+        <main className="min-w-0 flex-1">{children}</main>
+      </div>
     </div>
   );
 }

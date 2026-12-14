@@ -20,6 +20,12 @@ export default async function StudentLayout({
   const brief = await getCurrentProfileBrief();
   const subscribed = isSubscriptionActive(profile);
   const supabase = await createClient();
+  const { data: agentProfile } = await supabase
+    .from("referral_profiles")
+    .select("status, account_type")
+    .eq("user_id", profile.id)
+    .maybeSingle();
+  const hasAgentAccess = agentProfile?.account_type === "agent" && ["active", "pending"].includes(String(agentProfile?.status));
   const { count: unreadCount } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("student_id", profile.id).eq("read", false);
 
   return (
@@ -28,6 +34,7 @@ export default async function StudentLayout({
       avatarUrl={brief.avatarUrl}
       isSubscribed={subscribed}
       unreadCount={unreadCount || 0}
+      hasAgentAccess={hasAgentAccess}
     >
       <OfflineBanner />
       {children}

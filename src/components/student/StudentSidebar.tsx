@@ -13,6 +13,7 @@ interface StudentSidebarProps {
   avatarUrl?: string | null;
   isSubscribed?: boolean;
   unreadCount?: number;
+  hasAgentAccess?: boolean;
 }
 
 const mainNav = [
@@ -37,6 +38,7 @@ export default function StudentSidebar({
   avatarUrl = null,
   isSubscribed = false,
   unreadCount = 0,
+  hasAgentAccess = false,
 }: StudentSidebarProps) {
   const pathname = usePathname();
   const isActive = (href: string) =>
@@ -114,6 +116,17 @@ export default function StudentSidebar({
               {item.label}
             </Link>
           ))}
+          {hasAgentAccess ? (
+            <Link href="/agent/dashboard" onClick={onClose}
+              className="flex min-h-[44px] items-center rounded-xl bg-emerald-50 px-3 text-sm font-bold text-emerald-800 hover:bg-emerald-100">
+              Open Agent Dashboard →
+            </Link>
+          ) : (
+            <Link href="/profile/apply-agent" onClick={onClose}
+              className="flex min-h-[44px] items-center rounded-xl bg-amber-50 px-3 text-sm font-bold text-amber-900 hover:bg-amber-100">
+              Become an Agent →
+            </Link>
+          )}
           <div className="pt-3 mt-2 border-t border-border space-y-1">
             {(isSubscribed ? secondaryNavBase : [...secondaryNavBase, { href: "/subscribe", label: "Subscribe" }]).map((item) => (
               <Link

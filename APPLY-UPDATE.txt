@@ -1,0 +1,22 @@
+EXAMBRIDGE UI + REGISTRATION + ROLE NAVIGATION UPDATE
+
+Apply:
+1. Extract this ZIP directly into the ExamBridge project root.
+2. Allow Windows to replace the listed files and create the new pending page folder.
+3. Do not delete any other folders or files.
+4. Run `npm run build`.
+5. Only push after the local build succeeds.
+
+Included:
+- Landing page: Login-only header action, larger Learn • Prepare • Succeed line and small graduation-cap mark, removed Explore Subjects CTA and public subject grid, and integrated the existing supplied animated How It Works component.
+- Registration: two-stage student registration; selected subjects are saved to the existing student_subjects data model.
+- Subjects: My Subjects is the default tab; All Subjects supports add/remove selections.
+- Agent workflow: improved agent application card, pending approval confirmation page, agent dashboard sidebar and student/agent navigation.
+- Login: agent-only accounts open the agent dashboard by default; an agent account with an active student subscription opens the student dashboard.
+- Student dashboard: compact video Coming Soon notice, removed Overview and Overall Progress panels, redesigned Start with a subject card, limits Newly Added to two, and removes Recent Activity.
+
+Database:
+No new SQL migration is included. The source already contains the student_subjects table access, referral_profiles model, and subject replacement action used by this update. This update uses those existing structures.
+
+Additional role-routing note:
+- Agent-only users may preview the student dashboard, published subjects/topics and profile. Other student tools remain restricted until the profile has an active, unexpired subscription. Dual-role student-agents continue to default to the student dashboard.

@@ -9,6 +9,7 @@ import {
 } from "@/lib/actions/referral/core";
 import { generateReferralCode } from "@/lib/data/referral/codes";
 import { getReferralSettings } from "@/lib/data/referral/settings";
+import { attachSubjectsForUser } from "@/lib/data/student/mySubjects";
 
 export type AuthResult = { error?: string; success?: boolean };
 
@@ -32,6 +33,8 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   }
 
   const referralCode = String(formData.get("ref") || formData.get("referralCode") || "").trim();
+  const subjectIds = formData.getAll("subjectIds").map((value) => String(value)).filter(Boolean);
+  if (!subjectIds.length) return { error: "Please select at least one subject." };
 
   const supabase = await createClient();
   const { data: signData, error } = await supabase.auth.signUp({
@@ -57,6 +60,8 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
     } catch (e) {
       console.error("post-signup referral", e);
     }
+    const subjectResult = await attachSubjectsForUser(userId, subjectIds);
+    if (subjectResult.error) console.error("post-signup subject selection", subjectResult.error);
   }
   redirect("/dashboard");
 }
@@ -305,7 +310,7 @@ export async function signInStudent(formData: FormData): Promise<AuthResult> {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, status, subscription_expires_at")
     .eq("id", data.user.id)
     .single();
 
@@ -317,7 +322,14 @@ export async function signInStudent(formData: FormData): Promise<AuthResult> {
     await supabase.auth.signOut();
     return { error: GENERIC_AUTH_ERROR };
   }
-  // Student-agents (role student + referral_profiles) use /dashboard by default
+  // Agent-only accounts enter the agent portal; dual-role student-agents default to student home.
+  if (profile?.role === "agent") {
+    const subscriptionActive =
+      profile.status === "active" &&
+      profile.subscription_expires_at &&
+      new Date(profile.subscription_expires_at) > new Date();
+    redirect(subscriptionActive ? "/dashboard" : "/agent/dashboard");
+  }
   redirect("/dashboard");
 }
 

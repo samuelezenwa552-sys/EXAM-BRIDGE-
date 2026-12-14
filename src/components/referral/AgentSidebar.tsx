@@ -44,7 +44,7 @@ export default function AgentSidebar({ mode }: Props) {
         onClick={() => setOpen(false)}
         className="block rounded-xl px-3 py-3 text-sm font-semibold text-white hover:bg-white/15"
       >
-        Return to Student Dashboard
+        Open Student Dashboard
       </Link>
     </>
   );

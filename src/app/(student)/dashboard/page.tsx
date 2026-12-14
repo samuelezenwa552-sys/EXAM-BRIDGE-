@@ -30,11 +30,6 @@ export default async function DashboardPage() {
     profile?.email?.split("@")[0] ||
     "Student";
 
-  let subjectsCount = 0;
-  let avgProgress = 0;
-  let attempts = 0;
-  let daysLeft: number | null = null;
-  let daily: { day: string; count: number }[] = [];
   const recentSubjects: {
     id: string;
     name: string;
@@ -53,37 +48,17 @@ export default async function DashboardPage() {
     subjectName: string;
     href: string;
   } | null = null;
-  let activity: { id: string; action: string; created_at: string }[] = [];
-
-  if (profile?.subscription_expires_at && subscribed) {
-    daysLeft = Math.max(
-      0,
-      Math.ceil(
-        (new Date(profile.subscription_expires_at).getTime() - Date.now()) /
-          (1000 * 60 * 60 * 24)
-      )
-    );
-  }
 
   try {
     const supabase = await createClient();
 
-    const { count: sc } = await supabase
-      .from("subjects")
-      .select("id", { count: "exact", head: true })
-      .eq("is_active", true);
-    subjectsCount = sc || 0;
-
     if (profile) {
       const { data: prog } = await supabase
         .from("progress")
-        .select("percent, topic_id, last_viewed_at")
+        .select("topic_id, last_viewed_at")
         .eq("student_id", profile.id)
         .order("last_viewed_at", { ascending: false });
       if (prog && prog.length) {
-        avgProgress = Math.round(
-          prog.reduce((s, p) => s + (p.percent || 0), 0) / prog.length
-        );
         const last = prog[0];
         if (last?.topic_id) {
           const { data: topic } = await supabase
@@ -108,30 +83,6 @@ export default async function DashboardPage() {
         }
       }
 
-      const { count: ac } = await supabase
-        .from("cbt_attempts")
-        .select("id", { count: "exact", head: true })
-        .eq("student_id", profile.id);
-      attempts = ac || 0;
-
-      const seven = new Date();
-      seven.setDate(seven.getDate() - 6);
-      const { data: att } = await supabase
-        .from("cbt_attempts")
-        .select("started_at")
-        .eq("student_id", profile.id)
-        .gte("started_at", seven.toISOString());
-      daily = [];
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const key = d.toISOString().slice(0, 10);
-        const count = (att || []).filter(
-          (a) => a.started_at?.slice(0, 10) === key
-        ).length;
-        daily.push({ day: key.slice(5), count });
-      }
-
       const { data: notifs } = await supabase
         .from("notifications")
         .select("id, title, created_at, read")
@@ -140,13 +91,6 @@ export default async function DashboardPage() {
         .limit(3);
       notifications = (notifs as typeof notifications) || [];
 
-      const { data: logs } = await supabase
-        .from("activity_logs")
-        .select("id, action, created_at")
-        .eq("student_id", profile.id)
-        .order("created_at", { ascending: false })
-        .limit(5);
-      activity = (logs as typeof activity) || [];
     }
 
     const { data: recent } = await supabase
@@ -154,7 +98,7 @@ export default async function DashboardPage() {
       .select("id, name, slug, color, created_at")
       .eq("is_active", true)
       .order("created_at", { ascending: false })
-      .limit(5);
+      .limit(2);
     if (recent) {
       for (const s of recent) {
         const { count } = await supabase
@@ -174,25 +118,21 @@ export default async function DashboardPage() {
     /* empty ok */
   }
 
-  const maxDaily = Math.max(1, ...daily.map((d) => d.count));
-  const ringPct = Math.min(100, Math.max(0, avgProgress));
-  const ringCirc = 2 * Math.PI * 40;
-  const ringOff = ringCirc * (1 - ringPct / 100);
-
   return (
     <div>
       <StudentHeader title="Home" userName={profile?.full_name || "Student"} />
       <SubscriptionPrompt show={!subscribed} />
       <div className="px-4 sm:px-6 py-5 max-w-5xl mx-auto space-y-5">
         {videosGlobal === "hold" && (
-          <div className="rounded-2xl border border-primary/20 bg-primary-light/50 px-4 py-3">
-            <p className="text-xs font-bold uppercase tracking-wide text-primary mb-1">
-              Coming soon
-            </p>
-            <p className="text-sm text-text-secondary leading-relaxed">
-              Video lessons are coming soon. We are preparing quality lessons for you.
-              PDFs, documents, and CBT practice are available now.
-            </p>
+          <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 shadow-sm">
+            <span className="relative flex h-3 w-3 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-red-600" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-800">Video lessons · Coming soon</p>
+              <p className="text-xs text-text-secondary">Quality video lessons are being prepared. Notes and CBT practice are available now.</p>
+            </div>
           </div>
         )}
         {/* Hero */}
@@ -228,85 +168,8 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        {/* Stats */}
-        <Section title="Overview" tint="green">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[
-            { n: subjectsCount, l: "Subjects", bg: "bg-primary-light/60 border-primary/20", icon: "📚" },
-            { n: `${avgProgress}%`, l: "Avg Progress", bg: "bg-accent-light/70 border-accent/30", icon: "📈" },
-            { n: attempts, l: "CBT Attempts", bg: "bg-sky-50 border-sky-200", icon: "✍️" },
-            { n: daysLeft !== null ? daysLeft : "—", l: "Days Left", bg: "bg-amber-50 border-amber-200", icon: "⏳" },
-          ].map((s) => (
-            <div
-              key={s.l}
-              className={`text-center py-4 rounded-2xl border shadow-sm ${s.bg}`}
-            >
-              <div className="text-lg mb-1">{s.icon}</div>
-              <p className="font-heading text-xl font-bold text-primary">{s.n}</p>
-              <p className="text-xs text-text-secondary mt-0.5">{s.l}</p>
-            </div>
-          ))}
-        </div>
-        </Section>
-
-        {/* Progress ring + 7 day */}
-        <Card className="flex flex-col sm:flex-row items-center gap-6 p-5">
-          <div className="relative w-28 h-28 shrink-0">
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="none"
-                stroke="currentColor"
-                className="text-primary-light"
-                strokeWidth="8"
-              />
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="none"
-                stroke="currentColor"
-                className="text-primary"
-                strokeWidth="8"
-                strokeLinecap="round"
-                strokeDasharray={ringCirc}
-                strokeDashoffset={ringOff}
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="font-heading font-bold text-lg text-primary">
-                {ringPct}%
-              </span>
-            </div>
-          </div>
-          <div className="flex-1 w-full min-w-0">
-            <p className="text-sm font-semibold text-text-primary mb-2">
-              Overall Progress
-            </p>
-            <div className="flex items-end gap-1.5 h-20">
-              {daily.length === 0 ? (
-                <p className="text-xs text-text-muted">No activity this week</p>
-              ) : (
-                daily.map((d) => (
-                  <div key={d.day} className="flex-1 flex flex-col items-center gap-1">
-                    <div
-                      className="w-full rounded-t bg-primary/30"
-                      style={{
-                        height: `${Math.max(8, (d.count / maxDaily) * 100)}%`,
-                      }}
-                    />
-                    <span className="text-[9px] text-text-muted">{d.day}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </Card>
-
         {/* Continue */}
-        <Card className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <Card className="flex flex-col sm:flex-row sm:items-center gap-3 border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-amber-50 p-5 shadow-md">
           {continueTopic ? (
             <>
               <div className="flex-1 min-w-0">
@@ -323,8 +186,8 @@ export default async function DashboardPage() {
           ) : (
             <>
               <div className="flex-1">
-                <p className="font-semibold text-text-primary">Start with a subject</p>
-                <p className="text-xs text-text-muted">Pick a subject and begin learning</p>
+                <p className="font-heading text-lg font-extrabold text-primary-dark">Start with a subject</p>
+                <p className="text-sm text-text-secondary">Pick a subject and begin learning</p>
               </div>
               <Link href="/subjects">
                 <Button size="sm">Browse</Button>
@@ -421,24 +284,6 @@ export default async function DashboardPage() {
         </div>
         </Section>
 
-        {/* Activity */}
-        {activity.length > 0 && (
-          <Section title="Recent Activity" tint="blue">
-            <Card className="space-y-2" tint="blue">
-              {activity.map((a) => (
-                <div
-                  key={a.id}
-                  className="flex justify-between gap-2 text-sm border-b border-border last:border-0 pb-2 last:pb-0"
-                >
-                  <span className="text-text-secondary truncate">{a.action}</span>
-                  <span className="text-[10px] text-text-muted shrink-0">
-                    {new Date(a.created_at).toLocaleDateString()}
-                  </span>
-                </div>
-              ))}
-            </Card>
-          </Section>
-        )}
       </div>
     </div>
   );

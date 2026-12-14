@@ -216,17 +216,32 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(u);
   }
 
-  // Agents cannot access student learning routes
+  // Agent-only accounts may preview the student dashboard, published subjects,
+  // topic pages and profile/subscription flow. Full student tools require an
+  // active student subscription. Dual-role student-agents keep normal access.
   if (user && needsAuth) {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role")
+      .select("role, status, subscription_expires_at")
       .eq("id", user.id)
       .single();
+
     if (profile?.role === "agent") {
-      const u = request.nextUrl.clone();
-      u.pathname = "/agent/dashboard";
-      return NextResponse.redirect(u);
+      const hasStudentSubscription =
+        profile.status === "active" &&
+        !!profile.subscription_expires_at &&
+        new Date(profile.subscription_expires_at).getTime() > Date.now();
+      const isStudentPreviewRoute =
+        path === "/dashboard" ||
+        path === "/subjects" ||
+        path.startsWith("/subjects/") ||
+        path === "/profile";
+
+      if (!hasStudentSubscription && !isStudentPreviewRoute) {
+        const u = request.nextUrl.clone();
+        u.pathname = "/agent/dashboard";
+        return NextResponse.redirect(u);
+      }
     }
   }
 

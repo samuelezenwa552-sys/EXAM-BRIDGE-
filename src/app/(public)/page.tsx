@@ -3,9 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import Logo from "@/components/brand/Logo";
 import Button from "@/components/ui/Button";
-import { listPublishedSubjects } from "@/lib/data/student/subjects";
-import SubjectCard from "@/components/student/SubjectCard";
-import Section from "@/components/ui/Section";
+import ExamBridgeHowItWorks from "@/components/landing/ExamBridgeHowItWorks";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -17,7 +15,6 @@ export const metadata: Metadata = pageMeta({
 export const dynamic = "force-dynamic";
 
 export default async function LandingPage() {
-  const subjects = (await listPublishedSubjects()).slice(0, 8);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -46,24 +43,25 @@ export default async function LandingPage() {
               Exam Bridge
             </span>
           </Link>
-          <div className="flex items-center gap-2">
-            <Link href="/login">
-              <Button size="sm" variant="ghost">
-                Login
-              </Button>
-            </Link>
-            <Link href="/register">
-              <Button size="sm">Register</Button>
-            </Link>
-          </div>
+          <Link href="/login" className="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-primary bg-primary px-6 font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-primary-dark focus:outline-none focus:ring-4 focus:ring-primary/20">
+            Login
+          </Link>
         </div>
       </header>
 
       {/* Hero text */}
       <section className="max-w-5xl mx-auto px-4 pt-10 pb-7 text-center">
-        <p className="text-sm font-medium text-text-secondary tracking-wide mb-3">
-          Learn • Prepare • Succeed
-        </p>
+        <div className="mb-5 flex flex-col items-center gap-2">
+          <p className="text-lg sm:text-xl md:text-2xl font-extrabold text-primary-dark tracking-wide">
+            Learn • Prepare • Succeed
+          </p>
+          <svg aria-hidden="true" viewBox="0 0 64 28" className="h-6 w-14 text-primary">
+            <path d="M4 8 32 1l28 7-28 8L4 8Z" fill="currentColor"/>
+            <path d="M15 12v8c10 6 24 6 34 0v-8L32 17 15 12Z" fill="currentColor" opacity=".78"/>
+            <path d="M58 9v11" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+            <circle cx="58" cy="23" r="2" fill="#EAB308"/>
+          </svg>
+        </div>
         <div className="relative mx-auto max-w-4xl overflow-hidden rounded-[2rem] border border-white/80 bg-gradient-to-br from-sky-100 via-emerald-50 to-amber-100 p-6 sm:p-9 shadow-[0_24px_70px_rgba(16,91,66,0.13)]">
           <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-sky-300/35 blur-2xl" />
           <div aria-hidden="true" className="pointer-events-none absolute -left-12 bottom-0 h-40 w-40 rounded-full bg-yellow-300/40 blur-2xl" />
@@ -74,11 +72,6 @@ export default async function LandingPage() {
           <Link href="/register" className="w-full sm:w-auto">
             <Button fullWidth className="sm:w-auto min-h-[48px] px-8">
               Register
-            </Button>
-          </Link>
-          <Link href="/subjects" className="w-full sm:w-auto">
-            <Button variant="outline" fullWidth className="sm:w-auto min-h-[48px] px-8">
-              Explore Subjects
             </Button>
           </Link>
         </div>
@@ -135,53 +128,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* Subjects */}
-      {subjects.length > 0 && (
-        <section className="max-w-6xl mx-auto px-4 pb-12">
-          <Section title="Subjects" tint="green" className="max-w-6xl">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {subjects.map((s, idx) => (
-                <SubjectCard
-                  key={s.id}
-                  index={idx}
-                  subject={{
-                    id: s.id,
-                    name: s.name,
-                    slug: s.slug,
-                    letter: s.letter || s.name.charAt(0),
-                    color: s.color || "#166534",
-                    bgColor: s.bg_color || "#DCFCE7",
-                  }}
-                />
-              ))}
-            </div>
-          </Section>
-        </section>
-      )}
-
-      {/* How it works */}
-      <section className="bg-primary-light/40 border-y border-border">
-        <div className="max-w-6xl mx-auto px-4 py-12">
-          <h2 className="font-heading text-2xl font-bold text-text-primary text-center mb-8">
-            How it works
-          </h2>
-          <div className="grid sm:grid-cols-3 gap-6">
-            {[
-              { n: "1", t: "Register", d: "Create a free student account in minutes." },
-              { n: "2", t: "Subscribe", d: "Activate access with a simple bank transfer." },
-              { n: "3", t: "Learn & Practice", d: "Read notes, practise CBT, and watch videos as we release them." },
-            ].map((s) => (
-              <div key={s.n} className="text-center">
-                <div className="w-12 h-12 rounded-full bg-primary text-white font-heading font-bold text-lg flex items-center justify-center mx-auto mb-3">
-                  {s.n}
-                </div>
-                <h3 className="font-heading font-semibold text-text-primary">{s.t}</h3>
-                <p className="text-sm text-text-secondary mt-1">{s.d}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      <ExamBridgeHowItWorks />
 
       <section className="max-w-3xl mx-auto px-4 py-12 text-center">
         <p className="font-heading text-xl sm:text-2xl font-bold text-primary">
