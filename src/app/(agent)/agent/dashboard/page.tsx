@@ -25,7 +25,7 @@ export default async function AgentDashboardPage() {
       {(pending || rejected || suspended) && (
         <div className="mx-4 mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           {pending &&
-            "Your independent agent application is awaiting admin approval. You can view your code, but commissions only apply after approval and student subscriptions."}
+            "Your independent agent application is awaiting admin approval. You can submit your bank details for verification, but your referral code and link will appear only after approval."}
           {rejected && "Your agent application was rejected."}
           {suspended && "Your agent account is suspended."}
         </div>

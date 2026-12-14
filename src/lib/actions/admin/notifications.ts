@@ -9,10 +9,10 @@ export async function getAdminUnreadNotificationCount() {
   const auth = await requireAdmin();
   if (!auth.ok) return 0;
   const db = await createClient();
-  const { count } = await db.from("notifications").select("id", { count: "exact", head: true }).eq("student_id", auth.userId).eq("audience", "admin").eq("read", false);
+  const { count, error } = await db.from("notifications").select("id", { count: "exact", head: true }).eq("student_id", auth.userId).eq("audience", "admin").eq("read", false);
+  if (error) { console.error("Admin unread notification count failed:", error.message); return 0; }
   return count || 0;
 }
-
 
 export async function markAdminNotificationsRead() {
   const auth = await requireAdmin();
@@ -31,25 +31,27 @@ export async function sendNotification(formData: FormData) {
   const audience = String(formData.get("audience") || "students");
   if (!title || !body) return { success: false as const, error: "Title and body are required" };
   let db;
-  try { db = createAdminClient(); } catch { db = await createClient(); }
-  const recipientIds = new Set<string>();
+  try { db = createAdminClient(); } catch { return { success: false as const, error: "Server admin database access is not configured." }; }
+
+  const rows: Array<{ student_id: string; title: string; body: string; read: boolean; audience: "student" | "agent"; action_url: string }> = [];
   if (["students", "both", "all", "active", "inactive"].includes(audience)) {
     let query = db.from("profiles").select("id").eq("role", "student");
     if (audience === "active") query = query.eq("status", "active");
     if (audience === "inactive") query = query.eq("status", "inactive");
     const { data, error } = await query;
     if (error) return { success: false as const, error: error.message };
-    for (const row of data || []) recipientIds.add(row.id);
+    for (const row of data || []) rows.push({ student_id: row.id, title, body, read: false, audience: "student", action_url: "/notifications" });
   }
   if (["agents", "both"].includes(audience)) {
-    const { data, error } = await db.from("referral_profiles").select("user_id").eq("account_type", "agent");
+    const { data, error } = await db.from("referral_profiles").select("user_id").eq("account_type", "agent").eq("status", "active");
     if (error) return { success: false as const, error: error.message };
-    for (const row of data || []) recipientIds.add(row.user_id);
+    for (const row of data || []) rows.push({ student_id: row.user_id, title, body, read: false, audience: "agent", action_url: "/agent/notifications" });
   }
-  if (!recipientIds.size) return { success: false as const, error: "No recipients found" };
-  const rows = [...recipientIds].map((id) => ({ student_id: id, title, body, read: false, audience: "student", action_url: "/notifications" }));
-  const { error } = await db.from("notifications").insert(rows);
+  const unique = new Map(rows.map((row) => [`${row.student_id}:${row.audience}`, row]));
+  const insertRows = [...unique.values()];
+  if (!insertRows.length) return { success: false as const, error: "No recipients found" };
+  const { error } = await db.from("notifications").insert(insertRows);
   if (error) return { success: false as const, error: error.message };
-  revalidatePath("/notifications"); revalidatePath("/agent/dashboard"); revalidatePath("/admin/notifications"); revalidatePath("/admin/announcements");
-  return { success: true as const, count: rows.length };
+  revalidatePath("/notifications"); revalidatePath("/agent/notifications"); revalidatePath("/agent/dashboard"); revalidatePath("/admin/notifications");
+  return { success: true as const, count: new Set(insertRows.map((row) => row.student_id)).size };
 }

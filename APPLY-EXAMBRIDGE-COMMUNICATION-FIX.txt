@@ -1,0 +1,34 @@
+EXAMBRIDGE COMMUNICATION + AGENT DASHBOARD FIX
+
+IMPORTANT
+1. Make a backup of your current ExamBridge folder first.
+2. Extract this ZIP into your existing exam-bridge project folder.
+3. Allow Windows to replace the files when prompted.
+4. Before deploying, open Supabase Dashboard > SQL Editor and run EXAMBRIDGE_COMMUNICATION_FIX.sql from this ZIP.
+5. The SQL only adds notification columns/indexes and preserves existing notification rows.
+6. In Windows CMD, run:
+
+   cd /d "C:\Users\ONYEBUCHI\Desktop\exam-bridge"
+   npm run build
+
+7. If the build succeeds, commit and push:
+
+   git add -A
+   git commit -m "Fix ExamBridge notifications, agent dashboard and subscription pricing"
+   git push origin main
+
+WHAT THIS UPDATE CHANGES
+- Admin notification page no longer runs a server action during server rendering. It loads inbox data defensively and provides an explicit Mark all as read action.
+- Admin announcement delivery writes student and agent inbox entries separately. Dual-role users receive both dashboard copies; marking one matching announcement read synchronizes the copies.
+- Agent notifications are filtered to the agent inbox. Agent approval, bank verification, commission and payout notifications are routed to the agent dashboard.
+- Subscription approval now sends a student notification.
+- Agent header is redesigned for mobile: no logo, prominent Independent Agent Programme title, bell icon with unread dot, profile initials linking to /agent/account, and menu at the far edge.
+- Pending agents can submit bank details but cannot see referral codes/links, referral totals, commissions or withdrawals until approved.
+- Referral URLs are cleaned if NEXT_PUBLIC_SITE_URL was mistakenly saved with the variable name included.
+- Share actions share the URL only. Registration auto-fills the code from ?ref= and also permits manual entry.
+- Landing page shows admin-configured first and renewal prices. Subscribe page shows both prices and uses the correct applicable amount for payment.
+- Footer is reduced to centered logo, Exam Bridge name and © 2026.
+
+NOTES
+- The supplied source passed TypeScript validation (tsc --noEmit). A full Next.js production build could not be run in this environment because the Linux SWC binary was unavailable and the environment could not download it. Run npm run build on your Windows machine before pushing.
+- Do not run npm audit fix --force.

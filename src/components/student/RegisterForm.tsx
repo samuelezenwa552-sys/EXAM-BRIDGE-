@@ -12,7 +12,9 @@ type SubjectOption = { id: string; name: string; letter: string; slug: string };
 
 export default function RegisterForm({ subjects = [] }: { subjects: SubjectOption[] }) {
   const searchParams = useSearchParams();
-  const refCode = searchParams.get("ref") || "";
+  const urlRefCode = (searchParams.get("ref") || "").trim().toUpperCase();
+  const [manualRefCode, setManualRefCode] = useState(urlRefCode);
+  const refCode = manualRefCode.trim().toUpperCase();
   const [step, setStep] = useState<1 | 2>(1);
   const [details, setDetails] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string[]>([]);
@@ -68,7 +70,11 @@ export default function RegisterForm({ subjects = [] }: { subjects: SubjectOptio
           <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-900">
             Step 1: Enter your personal details. In Step 2, choose the subjects you want to study.
           </p>
-          <input type="hidden" name="ref" value={refCode} />
+          <div className="space-y-1">
+            <label htmlFor="referralCode" className="block text-sm font-medium text-text-primary">Agent referral code <span className="font-normal text-text-muted">(optional)</span></label>
+            <Input id="referralCode" name="ref" value={manualRefCode} onChange={(event) => setManualRefCode(event.target.value.toUpperCase())} placeholder="Enter agent code, if you have one" />
+            {urlRefCode && <p className="text-xs font-medium text-emerald-700">Referral code {urlRefCode} has been applied automatically.</p>}
+          </div>
           <Input name="fullName" label="Full name" placeholder="Ada Okafor" required />
           <Input name="email" type="email" label="Email" placeholder="you@email.com" required />
           <Input name="phone" type="tel" label="Phone" placeholder="+234 800 000 0000" />

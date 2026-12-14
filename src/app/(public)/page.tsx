@@ -5,6 +5,7 @@ import Logo from "@/components/brand/Logo";
 import Button from "@/components/ui/Button";
 import ExamBridgeHowItWorks from "@/components/landing/ExamBridgeHowItWorks";
 import { pageMeta } from "@/lib/seo";
+import { getPublicSettings } from "@/lib/data/student/settings";
 
 export const metadata: Metadata = pageMeta({
   title: "Exam Bridge — Ace JAMB & WAEC with Focused Practice",
@@ -15,6 +16,9 @@ export const metadata: Metadata = pageMeta({
 export const dynamic = "force-dynamic";
 
 export default async function LandingPage() {
+  const settings = await getPublicSettings();
+  const firstPrice = Number(settings.subscription_price || 0);
+  const renewalPrice = Number(settings.renewal_subscription_price || settings.subscription_price || 0);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -130,6 +134,29 @@ export default async function LandingPage() {
 
       <ExamBridgeHowItWorks />
 
+      <section className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
+        <div className="rounded-[2rem] border border-emerald-100 bg-white/90 p-6 shadow-[0_18px_45px_rgba(16,91,66,0.10)] sm:p-9">
+          <div className="text-center">
+            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-700">Simple subscription pricing</p>
+            <h2 className="mt-2 font-heading text-3xl font-extrabold text-emerald-950">Choose your access</h2>
+            <p className="mt-2 text-sm text-slate-600">The current prices are set by the ExamBridge administrator.</p>
+          </div>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center">
+              <p className="text-sm font-bold text-emerald-900">First subscription</p>
+              <p className="mt-2 text-3xl font-black text-emerald-950">₦{firstPrice.toLocaleString("en-NG")}</p>
+              <p className="mt-1 text-xs text-emerald-800">Your initial payment</p>
+            </div>
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center">
+              <p className="text-sm font-bold text-amber-900">Subsequent renewal</p>
+              <p className="mt-2 text-3xl font-black text-amber-950">₦{renewalPrice.toLocaleString("en-NG")}</p>
+              <p className="mt-1 text-xs text-amber-800">Each renewal after your first subscription</p>
+            </div>
+          </div>
+          <div className="mt-6 text-center"><Link href="/subscribe" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-7 font-bold text-white shadow-md hover:bg-primary-dark">View subscription options</Link></div>
+        </div>
+      </section>
+
       <section className="max-w-3xl mx-auto px-4 py-12 text-center">
         <p className="font-heading text-xl sm:text-2xl font-bold text-primary">
           Better students. Brighter futures.
@@ -137,28 +164,10 @@ export default async function LandingPage() {
       </section>
 
       <footer className="border-t border-border bg-surface">
-        <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Logo size={36} />
-            <div>
-              <p className="font-heading font-bold text-primary text-sm">Exam Bridge</p>
-              <p className="text-xs text-text-muted">Learn • Prepare • Succeed</p>
-            </div>
-          </div>
-          <div className="flex gap-4 text-sm text-text-secondary">
-            <Link href="/login" className="hover:text-primary">
-              Login
-            </Link>
-            <Link href="/register" className="hover:text-primary">
-              Register
-            </Link>
-            <Link href="/subscribe" className="hover:text-primary">
-              Subscribe
-            </Link>
-          </div>
-          <p className="text-xs text-text-muted">
-            © {new Date().getFullYear()} Exam Bridge
-          </p>
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-4 py-8 text-center">
+          <Logo size={44} />
+          <p className="font-heading text-lg font-extrabold text-primary">Exam Bridge</p>
+          <p className="text-xs text-text-muted">© 2026 Exam Bridge</p>
         </div>
       </footer>
     </div>

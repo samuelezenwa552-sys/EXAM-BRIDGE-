@@ -62,7 +62,8 @@ export default function ReferralDashboardClient({ data }: Props) {
     data.profile.account_number || ""
   );
   const [accountName, setAccountName] = useState(data.profile.account_name || "");
-  const programmeAvailable = data.settings.enabled !== false && (data.profile.account_type === "agent" ? data.settings.agentsEnabled !== false : data.settings.studentsEnabled !== false);
+  const isApprovedAgent = data.profile.account_type !== "agent" || data.profile.status === "active";
+  const programmeAvailable = data.settings.enabled !== false && isApprovedAgent && (data.profile.account_type === "agent" ? data.settings.agentsEnabled !== false : data.settings.studentsEnabled !== false);
 
   function copyLink() {
     void navigator.clipboard.writeText(data.link);
@@ -72,11 +73,7 @@ export default function ReferralDashboardClient({ data }: Props) {
 
   function share() {
     if (navigator.share) {
-      void navigator.share({
-        title: "Join Exam Bridge",
-        text: "Study smarter with Exam Bridge",
-        url: data.link,
-      });
+      void navigator.share({ url: data.link });
     } else {
       copyLink();
     }
@@ -84,7 +81,8 @@ export default function ReferralDashboardClient({ data }: Props) {
 
   return (
     <div className="space-y-6 p-4 md:p-6 max-w-3xl mx-auto">
-      {!programmeAvailable && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">The referral programme is currently unavailable. Your account and previous referral records remain safe. Please check back later when the programme resumes.</div>}
+      {!isApprovedAgent && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">Your independent agent application is awaiting admin approval. You can submit your bank details for verification, but your referral code and link will appear only after approval.</div>}
+      {isApprovedAgent && !programmeAvailable && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">The referral programme is currently unavailable. Your account and previous referral records remain safe. Please check back later when the programme resumes.</div>}
       <div>
         <h1 className="font-heading text-2xl font-bold text-text-primary">
           Referrals
@@ -113,7 +111,7 @@ export default function ReferralDashboardClient({ data }: Props) {
         </div>
       </div>}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      {programmeAvailable && <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {[
           { label: "Referred", value: data.stats.totalReferred },
           { label: "Successful", value: data.stats.successful },
@@ -132,7 +130,7 @@ export default function ReferralDashboardClient({ data }: Props) {
             </p>
           </div>
         ))}
-      </div>
+      </div>}
 
       <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
         <h2 className="font-heading font-semibold text-text-primary">
@@ -171,7 +169,7 @@ export default function ReferralDashboardClient({ data }: Props) {
         </Button>
       </div>
 
-      <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
+      {isApprovedAgent && <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
         <h2 className="font-heading font-semibold">Withdraw</h2>
         <p className="text-sm text-text-secondary">
           Available: {formatNaira(data.stats.unpaidKobo)}
@@ -191,9 +189,9 @@ export default function ReferralDashboardClient({ data }: Props) {
           Request withdrawal
         </Button>
         {msg && <p className="text-sm text-text-secondary">{msg}</p>}
-      </div>
+      </div>}
 
-      <div className="rounded-2xl border border-border bg-surface p-4">
+      {isApprovedAgent && <div className="rounded-2xl border border-border bg-surface p-4">
         <h2 className="font-heading font-semibold mb-3">Commissions</h2>
         {data.commissions.length === 0 ? (
           <p className="text-sm text-text-muted">No commissions yet.</p>
@@ -210,9 +208,9 @@ export default function ReferralDashboardClient({ data }: Props) {
             ))}
           </ul>
         )}
-      </div>
+      </div>}
 
-      <div className="rounded-2xl border border-border bg-surface p-4">
+      {isApprovedAgent && <div className="rounded-2xl border border-border bg-surface p-4">
         <h2 className="font-heading font-semibold mb-3">Payout history</h2>
         {data.payouts.length === 0 ? (
           <p className="text-sm text-text-muted">No payouts yet.</p>
@@ -232,7 +230,7 @@ export default function ReferralDashboardClient({ data }: Props) {
             ))}
           </ul>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

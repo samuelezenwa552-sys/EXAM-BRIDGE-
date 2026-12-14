@@ -153,6 +153,8 @@ export async function setAgentStatus(
     title: titles[status] || "Agent status updated",
     body: note || titles[status] || "Your agent status was updated.",
     read: false,
+    audience: "agent",
+    action_url: "/agent/account",
   });
   await audit(admin as never, auth.userId!, "agent_status", "referral_profile", userId, {
     status,
@@ -362,6 +364,8 @@ export async function completePayout(input: {
       payout.reference || payout.id
     }.`,
     read: false,
+    audience: "agent",
+    action_url: "/agent/earnings",
   });
 
   await audit(admin, auth.userId!, "payout_completed", "referral_payout", input.payoutId, {

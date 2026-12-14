@@ -342,6 +342,8 @@ export async function creditCommissionForApprovedPayment(payment: {
       ? `You earned ₦${settings.commissionNaira} from a subsequent subscription by a referred student.`
       : `You earned ₦${settings.commissionNaira} for a successful student subscription.`,
     read: false,
+    audience: "agent",
+    action_url: "/agent/earnings",
   });
 
   await admin.from("referral_audit_logs").insert({

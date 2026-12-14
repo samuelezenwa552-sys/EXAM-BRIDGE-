@@ -44,6 +44,15 @@ export async function approvePayment(paymentId: string) {
     })
     .eq("id", payment.student_id);
 
+  await admin.from("notifications").insert({
+    student_id: payment.student_id,
+    title: "Subscription approved",
+    body: "Your ExamBridge subscription is now active. You can continue learning.",
+    read: false,
+    audience: "student",
+    action_url: "/dashboard",
+  });
+
   // Referral: credit one-time commission for first approved subscription payment
   try {
     await creditCommissionForApprovedPayment({

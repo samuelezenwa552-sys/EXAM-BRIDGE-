@@ -18,10 +18,13 @@ export function generateReferralCode(seed?: string): string {
 }
 
 export function siteBaseUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-    "https://exam-bridge-one.vercel.app"
-  );
+  const configured = (process.env.NEXT_PUBLIC_SITE_URL || "")
+    .trim()
+    .replace(/^NEXT_PUBLIC_SITE_URL\s*=\s*/i, "")
+    .replace(/^['\"]|['\"]$/g, "")
+    .replace(/\/$/, "");
+  const valid = /^https?:\/\//i.test(configured) ? configured : "https://exam-bridge-one.vercel.app";
+  return valid;
 }
 
 export function referralLink(code: string): string {
