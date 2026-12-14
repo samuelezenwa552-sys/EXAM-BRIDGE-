@@ -57,9 +57,7 @@ export async function listAgentProfiles(
 
   let query = db
     .from("referral_profiles")
-    .select(
-      "*, profiles:user_id(id, full_name, email, phone, role, created_at)"
-    )
+    .select("*")
     .eq("account_type", "agent");
 
   if (status) {
@@ -80,7 +78,23 @@ export async function listAgentProfiles(
     return { rows: [], error: null };
   }
 
-  const ids = rows.map((row) => row.user_id);
+  const ids = rows.map((row) => String(row.user_id));
+
+  const { data: agentProfiles, error: agentProfilesError } = await db
+    .from("profiles")
+    .select("id, full_name, email, phone, role, created_at")
+    .in("id", ids);
+
+  if (agentProfilesError) {
+    return {
+      rows: [],
+      error: `Agent profile details failed: ${agentProfilesError.message}`,
+    };
+  }
+
+  const agentProfileMap = new Map(
+    (agentProfiles || []).map((profile) => [String(profile.id), profile])
+  );
 
   const [
     { data: referrals, error: referralError },
@@ -148,6 +162,7 @@ export async function listAgentProfiles(
 
   const enriched: AgentProfileRow[] = rows.map((row) => ({
     ...row,
+    profiles: agentProfileMap.get(String(row.user_id)) || null,
     registered_count:
       referralCounts.get(String(row.user_id)) || 0,
     subscribed_count:
@@ -260,9 +275,7 @@ export async function getReferrerAdminDetail(userId: string) {
   ] = await Promise.all([
     db
       .from("referral_profiles")
-      .select(
-        "*, profiles:user_id(id, full_name, email, phone, role, created_at)"
-      )
+      .select("*")
       .eq("user_id", userId)
       .eq("account_type", "agent")
       .maybeSingle(),
@@ -285,6 +298,18 @@ export async function getReferrerAdminDetail(userId: string) {
       .eq("recipient_user_id", userId)
       .order("created_at", { ascending: false }),
   ]);
+
+  const { data: agentProfile } = profile
+    ? await db
+        .from("profiles")
+        .select("id, full_name, email, phone, role, created_at")
+        .eq("id", userId)
+        .maybeSingle()
+    : { data: null };
+
+  const profileWithDetails = profile
+    ? { ...profile, profiles: agentProfile || null }
+    : null;
 
   const referredIds = [
     ...new Set(
@@ -321,7 +346,7 @@ export async function getReferrerAdminDetail(userId: string) {
   }));
 
   return {
-    profile,
+    profile: profileWithDetails,
     commissions: commissionsWithStudents,
     referrals: referralsWithStudents,
     payouts: payouts || [],
@@ -336,11 +361,27 @@ export async function listPayouts() {
 
   const { data } = await db
     .from("referral_payouts")
-    .select("*, profiles:recipient_user_id(full_name, email)")
+    .select("*")
     .order("created_at", { ascending: false })
     .limit(100);
 
-  return data || [];
+  const rows = data || [];
+  if (!rows.length) return [];
+
+  const recipientIds = [...new Set(rows.map((row) => String(row.recipient_user_id)))];
+  const { data: recipientProfiles } = await db
+    .from("profiles")
+    .select("id, full_name, email")
+    .in("id", recipientIds);
+
+  const recipientMap = new Map(
+    (recipientProfiles || []).map((profile) => [String(profile.id), profile])
+  );
+
+  return rows.map((row) => ({
+    ...row,
+    profiles: recipientMap.get(String(row.recipient_user_id)) || null,
+  }));
 }
 
 export async function referralAdminStats() {

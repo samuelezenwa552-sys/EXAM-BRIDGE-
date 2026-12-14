@@ -1,11 +1,8 @@
+
 {
   "compilerOptions": {
     "target": "ES2017",
-    "lib": [
-      "dom",
-      "dom.iterable",
-      "esnext"
-    ],
+    "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -23,9 +20,7 @@
       }
     ],
     "paths": {
-      "@/*": [
-        "./src/*"
-      ]
+      "@/*": ["./src/*"]
     }
   },
   "include": [
@@ -36,13 +31,9 @@
   ],
   "exclude": [
     "node_modules",
-    "exambridge-referral-payout-withdrawal-fix",
     "exam-bridge",
     "ExamBridge-Registration-Props-Fix",
     "ExamBridge-Landing-Page-UI-Update",
-    "src/components/shared/BiometricLoginButton.tsx",
-    "src/components/shared/BiometricSetup.tsx",
-    "src/lib/actions/passkeys.ts",
-    "src/lib/passkeys"
+    "exambridge-referral-payout-withdrawal-fix"
   ]
 }
