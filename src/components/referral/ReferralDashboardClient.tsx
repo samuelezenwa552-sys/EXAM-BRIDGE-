@@ -1,13 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import {
-  requestWithdrawal,
-  updateMyBankDetails,
-} from "@/lib/actions/referral/core";
+import { requestWithdrawal } from "@/lib/actions/referral/core";
 import { formatNaira } from "@/lib/data/referral/money";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
 
 type Props = {
   data: {
@@ -57,11 +53,6 @@ export default function ReferralDashboardClient({ data }: Props) {
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const [bankName, setBankName] = useState(data.profile.bank_name || "");
-  const [accountNumber, setAccountNumber] = useState(
-    data.profile.account_number || ""
-  );
-  const [accountName, setAccountName] = useState(data.profile.account_name || "");
   const isPendingAgent = data.profile.account_type === "agent" && data.profile.status === "pending";
   const isApprovedAgent = data.profile.account_type !== "agent" || data.profile.status === "active";
   const programmeAvailable = data.settings.enabled !== false && isApprovedAgent && (data.profile.account_type === "agent" ? data.settings.agentsEnabled !== false : data.settings.studentsEnabled !== false);
@@ -84,14 +75,10 @@ export default function ReferralDashboardClient({ data }: Props) {
     <div className="space-y-6 p-4 md:p-6 max-w-3xl mx-auto">
       {isPendingAgent && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">Your independent agent application is awaiting admin approval. You can submit your bank details for verification, but your referral code and link will appear only after approval.</div>}
       {isApprovedAgent && !programmeAvailable && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">The referral programme is currently unavailable. Your account and previous referral records remain safe. Please check back later when the programme resumes.</div>}
-      <div>
-        <h1 className="font-heading text-2xl font-bold text-text-primary">
-          Referrals
-        </h1>
-        <p className="text-sm text-text-secondary mt-1">
-          Earn ₦{data.settings.commissionNaira} for every student who registers
-          with your link and gets their {data.settings.subsequentSubscriptionCommission ? "qualifying subscription" : "first subscription"} approved.
-        </p>
+      <div className="relative overflow-hidden rounded-3xl border border-amber-300 bg-gradient-to-br from-emerald-950 via-emerald-700 to-amber-400 p-5 text-white shadow-lg sm:px-7 sm:py-6">
+        <p className="text-center text-xs font-bold uppercase tracking-[0.16em] text-white/80">EXAMBRIDGE REFERRAL REWARD</p>
+        <h1 className="mt-1 text-center font-heading text-xl font-extrabold sm:text-2xl">Earn ₦{Number(data.settings.commissionNaira).toLocaleString("en-NG")} per successful referral</h1>
+        <p className="mt-1 text-center text-xs text-white/90 sm:text-sm">When a student registers with your link and their {data.settings.subsequentSubscriptionCommission ? "qualifying subscription" : "first subscription"} is approved.</p>
       </div>
 
       {programmeAvailable && <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
@@ -133,43 +120,6 @@ export default function ReferralDashboardClient({ data }: Props) {
         ))}
       </div>}
 
-      <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
-        <h2 className="font-heading font-semibold text-text-primary">
-          Bank details (for payouts)
-        </h2>
-        <Input
-          label="Bank name"
-          value={bankName}
-          onChange={(e) => setBankName(e.target.value)}
-        />
-        <Input
-          label="Account number"
-          value={accountNumber}
-          onChange={(e) => setAccountNumber(e.target.value)}
-        />
-        <Input
-          label="Account name"
-          value={accountName}
-          onChange={(e) => setAccountName(e.target.value)}
-        />
-        <Button
-          type="button"
-          disabled={pending}
-          onClick={() =>
-            start(async () => {
-              const r = await updateMyBankDetails({
-                bankName,
-                accountNumber,
-                accountName,
-              });
-              setMsg(r.error || "Bank details saved");
-            })
-          }
-        >
-          Save bank details
-        </Button>
-      </div>
-
       {isApprovedAgent && <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
         <h2 className="font-heading font-semibold">Withdraw</h2>
         <p className="text-sm text-text-secondary">
@@ -190,25 +140,6 @@ export default function ReferralDashboardClient({ data }: Props) {
           Request withdrawal
         </Button>
         {msg && <p className="text-sm text-text-secondary">{msg}</p>}
-      </div>}
-
-      {isApprovedAgent && <div className="rounded-2xl border border-border bg-surface p-4">
-        <h2 className="font-heading font-semibold mb-3">Commissions</h2>
-        {data.commissions.length === 0 ? (
-          <p className="text-sm text-text-muted">No commissions yet.</p>
-        ) : (
-          <ul className="space-y-2">
-            {data.commissions.map((c) => (
-              <li
-                key={c.id}
-                className="flex justify-between text-sm border-b border-border/60 pb-2"
-              >
-                <span className="capitalize text-text-secondary">{c.status}</span>
-                <span className="font-medium">{formatNaira(c.amount_kobo)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>}
 
       {isApprovedAgent && <div className="rounded-2xl border border-border bg-surface p-4">

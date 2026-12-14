@@ -55,7 +55,7 @@ export default function ReferralSettingsForm({ settings }: { settings: Settings 
       <span>{label}</span>
     </label>)}
     <div className="grid gap-4 border-t border-border pt-4">
-      <label className="block text-sm font-medium">Commission per success (₦)<input type="number" min="0" value={values.commissionNaira} onChange={(e) => setValues((old) => ({ ...old, commissionNaira: Math.max(0, Number(e.target.value)) }))} className="mt-1 h-12 w-full rounded-xl border border-border bg-white px-4" /></label>
+      <label className="block text-sm font-medium">Agent reward per successful student subscription (₦)<input type="number" min="0" value={values.commissionNaira} onChange={(e) => setValues((old) => ({ ...old, commissionNaira: Math.max(0, Number(e.target.value)) }))} className="mt-1 h-12 w-full rounded-xl border border-border bg-white px-4" /><span className="mt-1 block text-xs text-text-muted">This amount is used across referral links, agent dashboards and new commission credits.</span></label>
       <label className="block text-sm font-medium">Minimum withdrawal amount (₦)<input type="number" min="0" value={values.minWithdrawalNaira} onChange={(e) => setValues((old) => ({ ...old, minWithdrawalNaira: Math.max(0, Number(e.target.value)) }))} className="mt-1 h-12 w-full rounded-xl border border-border bg-white px-4" /></label>
       <label className="block text-sm font-medium">Minimum successful referrals<input type="number" min="0" value={values.minReferralsCount} onChange={(e) => setValues((old) => ({ ...old, minReferralsCount: Math.max(0, Number(e.target.value)) }))} className="mt-1 h-12 w-full rounded-xl border border-border bg-white px-4" /></label>
     </div>

@@ -117,6 +117,10 @@ export async function saveReferralSettings(formData: FormData) {
   revalidatePath("/admin/referrals/settings");
   revalidatePath("/referrals");
   revalidatePath("/agent/dashboard");
+  revalidatePath("/agent/referrals");
+  revalidatePath("/agent/link");
+  revalidatePath("/referrals");
+  revalidatePath("/dashboard");
   revalidatePath("/notifications");
   return { success: true as const };
 }
@@ -184,6 +188,14 @@ export async function preparePayout(input: {
   const admin = adminClient();
   if (!admin) return { error: "Admin client unavailable" };
   if (!input.commissionIds.length) return { error: "Select at least one commission" };
+  const { data: existingPending, error: pendingLookupError } = await admin
+    .from("referral_payouts")
+    .select("id, reference")
+    .eq("recipient_user_id", input.recipientUserId)
+    .eq("status", "awaiting_transfer")
+    .limit(1);
+  if (pendingLookupError) return { error: pendingLookupError.message };
+  if (existingPending?.length) return { error: `This agent already has a payout awaiting receipt and confirmation (${existingPending[0].reference || existingPending[0].id}). Resume that payout below instead of creating another.` };
   const referralSettings = await getReferralSettings();
   if (!referralSettings.bulkPayoutsEnabled && input.commissionIds.length > 1) {
     return { error: "Bulk payouts are disabled. Process one commission at a time." };
@@ -234,17 +246,30 @@ export async function preparePayout(input: {
     .single();
   if (pErr || !payout) return { error: pErr?.message || "Failed to create payout" };
 
-  for (const c of commissions) {
-    await admin.from("referral_payout_items").insert({
+  const reservedIds: string[] = [];
+  for (const commission of commissions) {
+    const { error: itemError } = await admin.from("referral_payout_items").insert({
       payout_id: payout.id,
-      commission_id: c.id,
-      amount_kobo: c.amount_kobo,
+      commission_id: commission.id,
+      amount_kobo: commission.amount_kobo,
     });
-    await admin
-      .from("referral_commissions")
+    if (itemError) {
+      await admin.from("referral_commissions").update({ status: "unpaid", payout_id: null }).in("id", reservedIds).eq("payout_id", payout.id);
+      await admin.from("referral_payouts").delete().eq("id", payout.id);
+      return { error: `Could not attach commission to payout: ${itemError.message}` };
+    }
+    const { data: reservedRow, error: reserveError } = await admin.from("referral_commissions")
       .update({ status: "reserved", payout_id: payout.id })
-      .eq("id", c.id)
-      .eq("status", "unpaid");
+      .eq("id", commission.id)
+      .eq("status", "unpaid")
+      .select("id")
+      .maybeSingle();
+    if (reserveError || !reservedRow) {
+      await admin.from("referral_commissions").update({ status: "unpaid", payout_id: null }).in("id", [...reservedIds, commission.id]).eq("payout_id", payout.id);
+      await admin.from("referral_payouts").delete().eq("id", payout.id);
+      return { error: reserveError?.message || "A selected commission was no longer unpaid. No payout was started; refresh and try again." };
+    }
+    reservedIds.push(commission.id);
   }
 
   await audit(admin, auth.userId!, "payout_prepared", "referral_payout", payout.id, {
@@ -309,6 +334,27 @@ export async function getPayoutReceiptUploadUrl(payoutId: string, contentType: s
   return { path, token: data.token, signedUrl: data.signedUrl };
 }
 
+export async function savePayoutReceipt(payoutId: string, receiptPath: string) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return { error: auth.error };
+  const admin = adminClient();
+  if (!admin) return { error: "Admin client unavailable" };
+  if (!receiptPath?.trim()) return { error: "Receipt path is required" };
+  const { data: payout, error: lookupError } = await admin.from("referral_payouts")
+    .select("id,status,recipient_user_id")
+    .eq("id", payoutId)
+    .maybeSingle();
+  if (lookupError) return { error: lookupError.message };
+  if (!payout) return { error: "Payout not found" };
+  if (payout.status !== "awaiting_transfer") return { error: "This payout is no longer awaiting transfer" };
+  const expectedPrefix = `${payout.recipient_user_id}/${payoutId}/`;
+  if (!receiptPath.startsWith(expectedPrefix)) return { error: "Receipt does not belong to this payout" };
+  const { error } = await admin.from("referral_payouts").update({ receipt_path: receiptPath }).eq("id", payoutId).eq("status", "awaiting_transfer");
+  if (error) return { error: error.message };
+  revalidatePath("/admin/referrals");
+  return { success: true as const };
+}
+
 export async function completePayout(input: {
   payoutId: string;
   receiptPath: string;
@@ -329,10 +375,11 @@ export async function completePayout(input: {
     .single();
   if (!payout) return { error: "Payout not found" };
   if (payout.status === "paid") return { error: "Already paid" };
-  if (payout.status === "cancelled") return { error: "Payout was cancelled" };
+  if (payout.status !== "awaiting_transfer") return { error: "Payout is not awaiting transfer" };
+  if (!payout.receipt_path || payout.receipt_path !== input.receiptPath) return { error: "Upload and save the receipt for this payout before confirming payment" };
 
   const now = new Date().toISOString();
-  const { error: uErr } = await admin
+  const { data: completedPayout, error: uErr } = await admin
     .from("referral_payouts")
     .update({
       status: "paid",
@@ -342,14 +389,23 @@ export async function completePayout(input: {
       completed_at: now,
     })
     .eq("id", input.payoutId)
-    .neq("status", "paid");
+    .eq("status", "awaiting_transfer")
+    .select("id")
+    .maybeSingle();
   if (uErr) return { error: uErr.message };
+  if (!completedPayout) return { error: "This payout was already changed. Refresh the page and review its current status." };
 
-  await admin
+  const { data: paidCommissions, error: commissionError } = await admin
     .from("referral_commissions")
     .update({ status: "paid", paid_at: now })
     .eq("payout_id", input.payoutId)
-    .in("status", ["reserved", "unpaid"]);
+    .eq("status", "reserved")
+    .select("id");
+  if (commissionError || (paidCommissions || []).length !== Number(payout.commission_count || 0)) {
+    await admin.from("referral_commissions").update({ status: "reserved", paid_at: null }).eq("payout_id", input.payoutId).eq("status", "paid");
+    await admin.from("referral_payouts").update({ status: "awaiting_transfer", receipt_path: input.receiptPath, transaction_ref: null, completed_by: null, completed_at: null }).eq("id", input.payoutId).eq("status", "paid");
+    return { error: commissionError?.message || "The reserved commission records did not match this payout. The payout has been returned to awaiting transfer; no payment was finalized." };
+  }
 
   // Atomic paid total (RPC defined in SETUP_REFERRAL_COMPLETE.sql)
   const amountKobo = Number(payout.amount_kobo) || 0;

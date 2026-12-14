@@ -55,3 +55,13 @@ export async function sendNotification(formData: FormData) {
   revalidatePath("/notifications"); revalidatePath("/agent/notifications"); revalidatePath("/agent/dashboard"); revalidatePath("/admin/notifications");
   return { success: true as const, count: new Set(insertRows.map((row) => row.student_id)).size };
 }
+
+export async function markAdminEventNotificationsRead(eventKey: string) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return { success: false as const };
+  const db = await createClient();
+  const { error } = await db.from("notifications").update({ read: true })
+    .eq("student_id", auth.userId).eq("audience", "admin").eq("event_key", eventKey).eq("read", false);
+  revalidatePath("/admin/notifications");
+  return { success: !error };
+}

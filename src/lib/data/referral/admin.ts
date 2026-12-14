@@ -268,10 +268,10 @@ export async function getReferrerAdminDetail(userId: string) {
   const db = client() || (await createClient());
 
   const [
-    { data: profile, error: profileError },
-    { data: commissions, error: commissionsError },
-    { data: referrals, error: referralsError },
-    { data: payouts, error: payoutsError },
+    { data: profile },
+    { data: commissions },
+    { data: referrals },
+    { data: payouts },
   ] = await Promise.all([
     db
       .from("referral_profiles")
@@ -279,16 +279,19 @@ export async function getReferrerAdminDetail(userId: string) {
       .eq("user_id", userId)
       .eq("account_type", "agent")
       .maybeSingle(),
+
     db
       .from("referral_commissions")
       .select("*")
       .eq("referrer_user_id", userId)
       .order("created_at", { ascending: false }),
+
     db
       .from("referrals")
       .select("*")
       .eq("referrer_user_id", userId)
       .order("created_at", { ascending: false }),
+
     db
       .from("referral_payouts")
       .select("*")
@@ -296,22 +299,13 @@ export async function getReferrerAdminDetail(userId: string) {
       .order("created_at", { ascending: false }),
   ]);
 
-  const errors = [
-    profileError,
-    commissionsError,
-    referralsError,
-    payoutsError,
-  ].filter(Boolean).map((item) => item!.message);
-
-  const { data: agentProfile, error: agentProfileError } = profile
+  const { data: agentProfile } = profile
     ? await db
         .from("profiles")
         .select("id, full_name, email, phone, role, created_at")
         .eq("id", userId)
         .maybeSingle()
-    : { data: null, error: null };
-
-  if (agentProfileError) errors.push(`Agent identity details failed: ${agentProfileError.message}`);
+    : { data: null };
 
   const profileWithDetails = profile
     ? { ...profile, profiles: agentProfile || null }
@@ -326,27 +320,29 @@ export async function getReferrerAdminDetail(userId: string) {
     ),
   ];
 
-  const { data: students, error: studentsError } = referredIds.length
+  const { data: students } = referredIds.length
     ? await db
         .from("profiles")
         .select("id, full_name, email")
         .in("id", referredIds)
-    : { data: [], error: null };
-
-  if (studentsError) errors.push(`Referred student details failed: ${studentsError.message}`);
+    : { data: [] };
 
   const studentMap = new Map(
     (students || []).map((student) => [student.id, student])
   );
 
-  const commissionsWithStudents = (commissions || []).map((commission) => ({
-    ...commission,
-    referred_student: studentMap.get(commission.referred_user_id) || null,
-  }));
+  const commissionsWithStudents = (commissions || []).map(
+    (commission) => ({
+      ...commission,
+      referred_student:
+        studentMap.get(commission.referred_user_id) || null,
+    })
+  );
 
   const referralsWithStudents = (referrals || []).map((referral) => ({
     ...referral,
-    referred_student: studentMap.get(referral.referred_user_id) || null,
+    referred_student:
+      studentMap.get(referral.referred_user_id) || null,
   }));
 
   return {
@@ -354,49 +350,38 @@ export async function getReferrerAdminDetail(userId: string) {
     commissions: commissionsWithStudents,
     referrals: referralsWithStudents,
     payouts: payouts || [],
-    unpaid: commissionsWithStudents.filter((commission) => commission.status === "unpaid"),
-    error: errors.length ? errors.join(" · ") : null,
+    unpaid: commissionsWithStudents.filter(
+      (commission) => commission.status === "unpaid"
+    ),
   };
 }
 
-export async function listPayouts(): Promise<{
-  rows: Array<Record<string, unknown>>;
-  error: string | null;
-}> {
+export async function listPayouts() {
   const db = client() || (await createClient());
 
-  const { data, error } = await db
+  const { data } = await db
     .from("referral_payouts")
     .select("*")
     .order("created_at", { ascending: false })
     .limit(100);
 
-  if (error) return { rows: [], error: error.message };
-
   const rows = data || [];
-  if (!rows.length) return { rows: [], error: null };
+  if (!rows.length) return [];
 
   const recipientIds = [...new Set(rows.map((row) => String(row.recipient_user_id)))];
-  const { data: recipientProfiles, error: profileError } = await db
+  const { data: recipientProfiles } = await db
     .from("profiles")
     .select("id, full_name, email")
     .in("id", recipientIds);
-
-  if (profileError) {
-    return { rows: [], error: `Payout recipient details failed: ${profileError.message}` };
-  }
 
   const recipientMap = new Map(
     (recipientProfiles || []).map((profile) => [String(profile.id), profile])
   );
 
-  return {
-    rows: rows.map((row) => ({
-      ...row,
-      profiles: recipientMap.get(String(row.recipient_user_id)) || null,
-    })),
-    error: null,
-  };
+  return rows.map((row) => ({
+    ...row,
+    profiles: recipientMap.get(String(row.recipient_user_id)) || null,
+  }));
 }
 
 export async function referralAdminStats() {
@@ -411,12 +396,12 @@ export async function referralAdminStats() {
   ] = await Promise.all([
     db
       .from("referral_profiles")
-      .select("user_id", { count: "exact", head: true })
+      .select("id", { count: "exact", head: true })
       .eq("account_type", "agent"),
 
     db
       .from("referral_profiles")
-      .select("user_id", { count: "exact", head: true })
+      .select("id", { count: "exact", head: true })
       .eq("account_type", "agent")
       .eq("status", "pending"),
 

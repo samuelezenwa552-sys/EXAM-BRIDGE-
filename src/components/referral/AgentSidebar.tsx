@@ -11,6 +11,7 @@ const nav = [
   { href: "/agent/earnings", label: "My Earnings" },
   { href: "/agent/withdrawals", label: "Withdrawals" },
   { href: "/agent/receipts", label: "Payments & Receipts" },
+  { href: "/agent/certification", label: "Certification" },
   { href: "/agent/notifications", label: "Notifications" },
   { href: "/agent/account", label: "Account Details" },
 ];
@@ -81,7 +82,7 @@ export default function AgentSidebar({ mode }: Props) {
             onClick={() => setOpen(false)}
             className="absolute inset-0 h-full w-full bg-black/50"
           />
-          <aside className="absolute inset-y-0 left-0 flex w-[50vw] max-w-[280px] flex-col border-r border-emerald-900 bg-[#087A3D] text-white shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 flex w-[min(82vw,320px)] flex-col border-r border-emerald-900 bg-[#087A3D] text-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/20 px-4 py-4">
               <div>
                 <p className="font-semibold text-white">Agent Menu</p>

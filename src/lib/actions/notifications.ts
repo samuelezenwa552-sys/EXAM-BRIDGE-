@@ -12,6 +12,24 @@ const paths: Record<Audience, string> = {
   admin: "/admin/notifications",
 };
 
+export async function getMyUnreadNotificationCount(): Promise<number> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return 0;
+    const audiences = await getMyNotificationAudiences();
+    if (!audiences.length) return 0;
+    const { count, error } = await supabase.from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("student_id", user.id).in("audience", audiences).eq("read", false);
+    if (error) { console.error("Unread notification count failed:", error.message); return 0; }
+    return count || 0;
+  } catch (error) {
+    console.error("Unread notification count failed:", error);
+    return 0;
+  }
+}
+
 export async function markOwnNotificationRead(id: string, audience: Audience) {
   const allowedAudiences = await getMyNotificationAudiences();
   if (!allowedAudiences.includes(audience)) return { error: "This notification is not available to your account." };
