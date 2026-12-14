@@ -72,7 +72,7 @@ export default function ReferralDashboardClient({ data }: Props) {
   }
 
   return (
-    <div className="space-y-6 p-4 md:p-6 max-w-3xl mx-auto">
+    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-6 overflow-x-clip p-3 sm:p-4 md:p-6">
       {isPendingAgent && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">Your independent agent application is awaiting admin approval. You can submit your bank details for verification, but your referral code and link will appear only after approval.</div>}
       {isApprovedAgent && !programmeAvailable && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">The referral programme is currently unavailable. Your account and previous referral records remain safe. Please check back later when the programme resumes.</div>}
       <div className="relative overflow-hidden rounded-3xl border border-amber-300 bg-gradient-to-br from-emerald-950 via-emerald-700 to-amber-400 p-5 text-white shadow-lg sm:px-7 sm:py-6">
@@ -85,7 +85,7 @@ export default function ReferralDashboardClient({ data }: Props) {
         <p className="text-xs font-medium text-text-muted uppercase tracking-wide">
           Your referral code
         </p>
-        <p className="font-heading text-2xl font-bold text-primary tracking-wider">
+        <p className="break-all font-heading text-2xl font-bold tracking-wider text-primary">
           {data.code}
         </p>
         <p className="text-xs text-text-secondary break-all">{data.link}</p>
@@ -99,7 +99,7 @@ export default function ReferralDashboardClient({ data }: Props) {
         </div>
       </div>}
 
-      {programmeAvailable && <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      {programmeAvailable && <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
         {[
           { label: "Referred", value: data.stats.totalReferred },
           { label: "Successful", value: data.stats.successful },
@@ -110,10 +110,10 @@ export default function ReferralDashboardClient({ data }: Props) {
         ].map((s) => (
           <div
             key={s.label}
-            className="rounded-xl border border-border bg-primary-light/40 p-3"
+            className="min-w-0 overflow-hidden rounded-xl border border-border bg-primary-light/40 p-2.5 sm:p-3"
           >
             <p className="text-[11px] text-text-muted uppercase">{s.label}</p>
-            <p className="font-heading font-bold text-text-primary text-lg">
+            <p className="break-words text-base font-heading font-bold text-text-primary sm:text-lg">
               {s.value}
             </p>
           </div>

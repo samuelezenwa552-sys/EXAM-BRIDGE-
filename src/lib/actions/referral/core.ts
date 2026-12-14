@@ -197,6 +197,18 @@ export async function requestWithdrawal(note?: string) {
 
   const dash = await getMyReferralDashboard();
   if ("error" in dash) return { error: dash.error };
+
+  // Enforce one open request per account on the server, not only in the UI.
+  const { data: existingRequest, error: existingRequestError } = await supabase
+    .from("referral_withdrawal_requests")
+    .select("id,status")
+    .eq("user_id", user.id)
+    .in("status", ["requested", "approved"])
+    .limit(1)
+    .maybeSingle();
+  if (existingRequestError) return { error: existingRequestError.message };
+  if (existingRequest) return { error: "You already have a withdrawal request awaiting administrator processing." };
+
   const settings = dash.settings;
   if (settings.minWithdrawalEnabled && dash.stats.unpaidKobo < nairaToKobo(settings.minWithdrawalNaira)) {
     return {

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { deleteOwnReadNotification, markOwnNotificationRead } from "@/lib/actions/notifications";
+import { deleteOwnNotification, markOwnNotificationRead } from "@/lib/actions/notifications";
 
 type Audience = "student" | "agent" | "admin";
 
@@ -21,9 +21,9 @@ export default function NotificationControls({
   }
 
   function remove() {
-    if (!read || !window.confirm("Delete this read notification from your inbox?")) return;
+    if (!window.confirm("Delete this notification from your inbox? This cannot be undone.")) return;
     startTransition(async () => {
-      const result = await deleteOwnReadNotification(id, audience);
+      const result = await deleteOwnNotification(id, audience);
       if (result.success) router.refresh();
     });
   }
@@ -32,7 +32,7 @@ export default function NotificationControls({
     <div className="mt-3 flex flex-wrap items-center gap-3">
       {!read && <button type="button" disabled={pending} onClick={markRead} className="text-xs font-semibold text-primary disabled:opacity-50">Mark as read</button>}
       {read && <span className="text-[11px] font-medium text-emerald-700">Read</span>}
-      {read && <button type="button" disabled={pending} onClick={remove} className="text-xs font-semibold text-red-600 disabled:opacity-50">Delete</button>}
+      <button type="button" disabled={pending} onClick={remove} className="text-xs font-semibold text-red-600 disabled:opacity-50">Delete</button>
     </div>
   );
 }

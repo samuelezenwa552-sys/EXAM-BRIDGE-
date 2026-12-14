@@ -3,6 +3,7 @@ import Card from "@/components/ui/Card";
 import { createClient } from "@/lib/supabase/server";
 import MarkAdminNotificationsRead from "@/components/admin/MarkAdminNotificationsRead";
 import AdminNotificationGroupLink from "@/components/admin/AdminNotificationGroupLink";
+import NotificationRow from "@/components/student/NotificationRow";
 
 export const dynamic = "force-dynamic";
 

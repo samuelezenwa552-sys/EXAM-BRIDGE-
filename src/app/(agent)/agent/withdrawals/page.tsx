@@ -28,11 +28,11 @@ export default async function Page() {
       <section className="rounded-2xl border border-border bg-surface p-5 space-y-3">
         <h1 className="text-2xl font-bold">Withdrawals</h1>
         <p className="text-sm text-text-secondary">Your commission balance and withdrawal requests.</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          <div className="rounded-xl bg-page p-3"><p className="text-xs text-text-muted">Available to request</p><p className="text-xl font-bold">{formatNaira(availableKobo)}</p></div>
-          <div className="rounded-xl bg-page p-3"><p className="text-xs text-text-muted">Reserved · awaiting transfer</p><p className="text-xl font-bold">{formatNaira(reservedKobo)}</p></div>
-          <div className="rounded-xl bg-page p-3"><p className="text-xs text-text-muted">Already paid · total</p><p className="text-xl font-bold">{formatNaira(d.stats.paidKobo || 0)}</p></div>
-          <div className="rounded-xl bg-page p-3"><p className="text-xs text-text-muted">Paid this month</p><p className="text-xl font-bold">{formatNaira(paidThisMonthKobo)}</p></div>
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="min-w-0 overflow-hidden rounded-xl bg-page p-3"><p className="text-xs text-text-muted">Available to request</p><p className="break-words text-xl font-bold">{formatNaira(availableKobo)}</p></div>
+          <div className="min-w-0 overflow-hidden rounded-xl bg-page p-3"><p className="text-xs text-text-muted">Reserved · awaiting transfer</p><p className="break-words text-xl font-bold">{formatNaira(reservedKobo)}</p></div>
+          <div className="min-w-0 overflow-hidden rounded-xl bg-page p-3"><p className="text-xs text-text-muted">Already paid · total</p><p className="break-words text-xl font-bold">{formatNaira(d.stats.paidKobo || 0)}</p></div>
+          <div className="min-w-0 overflow-hidden rounded-xl bg-page p-3"><p className="text-xs text-text-muted">Paid this month</p><p className="break-words text-xl font-bold">{formatNaira(paidThisMonthKobo)}</p></div>
         </div>
         {d.profile.status === "active" ? (
           <div className="space-y-2">

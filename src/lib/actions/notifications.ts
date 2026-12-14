@@ -43,8 +43,8 @@ export async function markOwnNotificationRead(id: string, audience: Audience) {
   return { success: true as const };
 }
 
-/** A recipient can delete only their own notification, and only after it is read. */
-export async function deleteOwnReadNotification(id: string, audience: Audience) {
+/** A recipient can delete only their own notification from an audience assigned to their account. */
+export async function deleteOwnNotification(id: string, audience: Audience) {
   const allowedAudiences = await getMyNotificationAudiences();
   if (!allowedAudiences.includes(audience)) return { error: "This notification is not available to your account." };
   const supabase = await createClient();
@@ -53,7 +53,7 @@ export async function deleteOwnReadNotification(id: string, audience: Audience) 
 
   const { data: notification, error: lookupError } = await supabase
     .from("notifications")
-    .select("id, read")
+    .select("id")
     .eq("id", id)
     .eq("student_id", user.id)
     .eq("audience", audience)
@@ -61,15 +61,12 @@ export async function deleteOwnReadNotification(id: string, audience: Audience) 
 
   if (lookupError) return { error: lookupError.message };
   if (!notification) return { error: "Notification not found in your inbox." };
-  if (!notification.read) return { error: "Mark this notification as read before deleting it." };
-
   const { error } = await supabase
     .from("notifications")
     .delete()
     .eq("id", id)
     .eq("student_id", user.id)
-    .eq("audience", audience)
-    .eq("read", true);
+    .eq("audience", audience);
   if (error) return { error: error.message };
   revalidatePath(paths[audience]);
   return { success: true as const };
