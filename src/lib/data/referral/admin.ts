@@ -408,12 +408,14 @@ export async function referralAdminStats() {
   ] = await Promise.all([
     db
       .from("referral_profiles")
-      .select("id", { count: "exact", head: true })
+      // The current schema uses user_id as the primary key; there is no id column.
+      .select("user_id", { count: "exact", head: true })
       .eq("account_type", "agent"),
 
     db
       .from("referral_profiles")
-      .select("id", { count: "exact", head: true })
+      // Keep the pending-agent count aligned with the same primary key.
+      .select("user_id", { count: "exact", head: true })
       .eq("account_type", "agent")
       .eq("status", "pending"),
 
