@@ -73,6 +73,7 @@ export default function ReferralDashboardClient({ data }: Props) {
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl space-y-6 overflow-x-clip p-3 sm:p-4 md:p-6">
+      <p className="px-1 text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">Referral Agent</p>
       {isPendingAgent && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">Your independent agent application is awaiting admin approval. You can submit your bank details for verification, but your referral code and link will appear only after approval.</div>}
       {isApprovedAgent && !programmeAvailable && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">The referral programme is currently unavailable. Your account and previous referral records remain safe. Please check back later when the programme resumes.</div>}
       <div className="relative overflow-hidden rounded-3xl border border-amber-300 bg-gradient-to-br from-emerald-950 via-emerald-700 to-amber-400 p-5 text-white shadow-lg sm:px-7 sm:py-6">

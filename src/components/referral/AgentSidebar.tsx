@@ -31,7 +31,7 @@ export default function AgentSidebar({ mode }: Props) {
             key={item.href}
             href={item.href}
             onClick={() => setOpen(false)}
-            className={"block rounded-xl px-3 py-2.5 text-sm font-normal transition-colors " +
+            className={"block break-words rounded-xl px-3 py-2.5 text-sm font-normal transition-colors " +
               (active ? "bg-white/20 text-white" : "text-white hover:bg-white/15 hover:text-white")}
             aria-current={active ? "page" : undefined}
           >
@@ -43,7 +43,7 @@ export default function AgentSidebar({ mode }: Props) {
       <Link
         href="/dashboard"
         onClick={() => setOpen(false)}
-        className="block rounded-xl px-3 py-2.5 text-sm font-normal text-white hover:bg-white/15"
+        className="block break-words rounded-xl px-3 py-2.5 text-sm font-semibold text-white hover:bg-white/15"
       >
         Open Student Dashboard
       </Link>
@@ -82,7 +82,7 @@ export default function AgentSidebar({ mode }: Props) {
             onClick={() => setOpen(false)}
             className="absolute inset-0 h-full w-full bg-black/50"
           />
-          <aside className="absolute inset-y-0 left-0 flex w-[min(82vw,320px)] flex-col border-r border-emerald-900 bg-[#087A3D] text-white shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 flex w-[min(50vw,320px)] min-w-0 flex-col border-r border-emerald-900 bg-[#087A3D] text-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/20 px-4 py-4">
               <div>
                 <p className="font-semibold text-white">Agent Menu</p>
