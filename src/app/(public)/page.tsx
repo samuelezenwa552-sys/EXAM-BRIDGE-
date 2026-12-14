@@ -114,7 +114,16 @@ export default async function LandingPage() {
           </div>
           <div className="relative grid sm:grid-cols-3 gap-4">
             {[
-              { letter: "V", title: "Video lessons", tag: "Coming soon", body: "Quality video lessons are coming soon.", style: "from-rose-500 via-red-500 to-pink-600", icon: "▶" },
+              {
+                letter: "V",
+                title: "Video lessons",
+                tag: settings.videos_global === "release" ? "Now available" : "Coming soon",
+                body: settings.videos_global === "release"
+                  ? "Watch engaging lessons and strengthen your understanding at your own pace."
+                  : "Quality video lessons are being prepared. They will appear here when released.",
+                style: "from-rose-500 via-red-500 to-pink-600",
+                icon: "▶",
+              },
               { letter: "P", title: "PDF study notes", tag: "Study anywhere", body: "Read structured study notes and revise at your own pace.", style: "from-amber-300 via-yellow-300 to-orange-300", icon: "▤" },
               { letter: "C", title: "CBT practice", tag: "Test yourself", body: "Build confidence with timed practice and instant results.", style: "from-sky-500 via-blue-500 to-indigo-600", icon: "✓" },
             ].map((c) => (
