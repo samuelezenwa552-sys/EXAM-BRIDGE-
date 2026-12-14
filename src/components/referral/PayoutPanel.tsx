@@ -100,7 +100,7 @@ export default function PayoutPanel({
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-5">
+    <div className="w-full min-w-0 space-y-4 overflow-hidden rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-heading font-bold text-emerald-900">Process agent payout</h2>
         {!activePayout && unpaid.length > 0 && (
@@ -111,7 +111,7 @@ export default function PayoutPanel({
       </div>
 
       {activePayout ? (
-        <div className="space-y-4 rounded-xl border border-amber-300 bg-white p-4">
+        <div className="w-full min-w-0 space-y-4 rounded-xl border border-amber-300 bg-white p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-amber-800">Awaiting transfer confirmation</p>
@@ -119,20 +119,20 @@ export default function PayoutPanel({
             </div>
             <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">Reserved</span>
           </div>
-          <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-950">
+          <div className="min-w-0 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-950">
             <p className="font-semibold">Transfer details</p>
-            <dl className="mt-2 grid grid-cols-[auto,1fr] gap-x-3 gap-y-1">
-              <dt>Bank</dt><dd className="font-semibold">{activePayout.bank_name || "Not available"}</dd>
-              <dt>Account name</dt><dd className="font-semibold">{activePayout.account_name || "Not available"}</dd>
-              <dt>Account number</dt><dd className="font-semibold tabular-nums">{activePayout.account_number || "Not available"}</dd>
-              <dt>Amount</dt><dd className="font-extrabold">{formatNaira(activePayout.amount_kobo)}</dd>
-              <dt>Students</dt><dd className="font-semibold">{reservedRows.length || "Selected"}</dd>
+            <dl className="mt-2 grid min-w-0 grid-cols-[max-content,minmax(0,1fr)] gap-x-3 gap-y-1">
+              <dt className="min-w-0">Bank</dt><dd className="min-w-0 break-words font-semibold">{activePayout.bank_name || "Not available"}</dd>
+              <dt className="min-w-0">Account name</dt><dd className="min-w-0 break-words font-semibold">{activePayout.account_name || "Not available"}</dd>
+              <dt className="min-w-0">Account number</dt><dd className="min-w-0 break-all font-semibold tabular-nums">{activePayout.account_number || "Not available"}</dd>
+              <dt className="min-w-0">Amount</dt><dd className="min-w-0 break-words font-extrabold">{formatNaira(activePayout.amount_kobo)}</dd>
+              <dt className="min-w-0">Students</dt><dd className="min-w-0 break-words font-semibold">{reservedRows.length || "Selected"}</dd>
             </dl>
             <p className="mt-3 text-xs text-emerald-800">These commissions remain reserved. They will only become paid after the receipt is uploaded and you confirm the transfer below.</p>
           </div>
           {reservedRows.length > 0 && <div className="space-y-2">
             <p className="text-xs font-bold uppercase tracking-wide text-slate-600">Students included in this payout</p>
-            {reservedRows.map((row) => <div key={row.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-2 text-sm"><span className="min-w-0"><b className="block truncate">{row.referred_student_name || "Referred student"}</b><span className="block truncate text-xs text-slate-500">{row.referred_student_email || row.referred_user_id}</span></span><b className="shrink-0">{formatNaira(row.amount_kobo)}</b></div>)}
+            {reservedRows.map((row) => <div key={row.id} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-sm"><span className="min-w-0 flex-1"><b className="block break-words">{row.referred_student_name || "Referred student"}</b><span className="block break-all text-xs text-slate-500">{row.referred_student_email || row.referred_user_id}</span></span><b className="shrink-0">{formatNaira(row.amount_kobo)}</b></div>)}
           </div>}
           <Input label="Bank transaction reference" value={txRef} onChange={(event) => setTxRef(event.target.value)} />
           <label className="block space-y-1 text-sm font-semibold text-slate-700">
@@ -157,10 +157,10 @@ export default function PayoutPanel({
         <p className="rounded-xl bg-white p-4 text-sm text-slate-600">No unpaid commissions are available for processing.</p>
       ) : (
         <>
-          <div className="max-h-72 space-y-2 overflow-auto">
-            {unpaid.map((row) => <label key={row.id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm">
+          <div className="max-h-72 w-full min-w-0 space-y-2 overflow-auto overscroll-contain">
+            {unpaid.map((row) => <label key={row.id} className="flex min-w-0 cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm sm:gap-3">
               <input className="mt-1 h-4 w-4" type="checkbox" checked={selected.includes(row.id)} onChange={() => setSelected((old) => old.includes(row.id) ? old.filter((id) => id !== row.id) : [...old, row.id])} />
-              <span className="min-w-0 flex-1"><b className="block">{row.referred_student_name || "Referred student"}</b><span className="block break-all text-xs text-slate-500">{row.referred_student_email || "Email unavailable"}</span></span>
+              <span className="min-w-0 flex-1"><b className="block break-words">{row.referred_student_name || "Referred student"}</b><span className="block break-all text-xs text-slate-500">{row.referred_student_email || "Email unavailable"}</span></span>
               <b className="shrink-0">{formatNaira(row.amount_kobo)}</b>
             </label>)}
           </div>
