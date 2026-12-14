@@ -56,6 +56,20 @@ export async function sendNotification(formData: FormData) {
   return { success: true as const, count: new Set(insertRows.map((row) => row.student_id)).size };
 }
 
+
+export async function markAdminNotificationRead(notificationId: string) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return { success: false as const };
+  const db = await createClient();
+  const { error } = await db.from("notifications").update({ read: true })
+    .eq("id", notificationId)
+    .eq("student_id", auth.userId)
+    .eq("audience", "admin");
+  if (error) console.error("Admin notification read update failed:", error.message);
+  revalidatePath("/admin/notifications");
+  return { success: !error };
+}
+
 export async function markAdminEventNotificationsRead(eventKey: string) {
   const auth = await requireAdmin();
   if (!auth.ok) return { success: false as const };
