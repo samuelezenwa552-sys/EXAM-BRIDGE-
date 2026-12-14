@@ -39,6 +39,10 @@
     "exambridge-referral-payout-withdrawal-fix",
     "exam-bridge",
     "ExamBridge-Registration-Props-Fix",
-    "ExamBridge-Landing-Page-UI-Update"
+    "ExamBridge-Landing-Page-UI-Update",
+    "src/components/shared/BiometricLoginButton.tsx",
+    "src/components/shared/BiometricSetup.tsx",
+    "src/lib/actions/passkeys.ts",
+    "src/lib/passkeys"
   ]
 }
