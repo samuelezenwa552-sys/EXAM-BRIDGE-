@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveMySubjects } from "@/lib/actions/student/subjects";
-import Tabs from "@/components/ui/Tabs";
 import SubjectCard from "@/components/student/SubjectCard";
 import Card from "@/components/ui/Card";
 import Section from "@/components/ui/Section";
@@ -58,16 +57,21 @@ export default function SubjectsTabs({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs
-          segmented
-          activeId={tab}
-          onChange={setTab}
-          tabs={[
-            { id: "mine", label: "My Subjects", count: mine.length },
-            { id: "all", label: "All Subjects", count: all.length },
-          ]}
-        />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <button type="button" onClick={() => setTab("mine")} aria-pressed={tab === "mine"}
+          className={cn("group rounded-2xl border p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md", tab === "mine" ? "border-emerald-700 bg-gradient-to-br from-emerald-100 to-white ring-2 ring-emerald-200" : "border-emerald-100 bg-white")}>
+          <span className="flex items-center justify-between gap-2"><span className="text-base font-extrabold text-emerald-950">My Subjects</span><span className="rounded-full bg-emerald-800 px-2.5 py-1 text-xs font-bold text-white">{mine.length}</span></span>
+          <span className="mt-1 block text-sm text-slate-600">Open the subjects you selected for your studies.</span>
+          <span className="mt-3 inline-flex text-xs font-extrabold text-emerald-800">View my subjects →</span>
+        </button>
+        <button type="button" onClick={() => setTab("all")} aria-pressed={tab === "all"}
+          className={cn("group rounded-2xl border p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md", tab === "all" ? "border-amber-500 bg-gradient-to-br from-amber-100 to-white ring-2 ring-amber-200" : "border-amber-100 bg-white")}>
+          <span className="flex items-center justify-between gap-2"><span className="text-base font-extrabold text-emerald-950">All Subjects</span><span className="rounded-full bg-amber-400 px-2.5 py-1 text-xs font-bold text-emerald-950">{all.length}</span></span>
+          <span className="mt-1 block text-sm text-slate-600">Explore every subject available on ExamBridge.</span>
+          <span className="mt-3 inline-flex text-xs font-extrabold text-emerald-800">Explore all subjects →</span>
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}

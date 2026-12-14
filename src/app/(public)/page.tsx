@@ -141,19 +141,19 @@ export default async function LandingPage() {
             <h2 className="mt-2 font-heading text-3xl font-extrabold text-emerald-950">Choose your access</h2>
             <p className="mt-2 text-sm text-slate-600">The current prices are set by the ExamBridge administrator.</p>
           </div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center">
-              <p className="text-sm font-bold text-emerald-900">First subscription</p>
-              <p className="mt-2 text-3xl font-black text-emerald-950">₦{firstPrice.toLocaleString("en-NG")}</p>
-              <p className="mt-1 text-xs text-emerald-800">Your initial payment</p>
+          <div className="mt-7 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-[#d9fae9] via-[#effdf5] to-white p-6 text-center shadow-[0_12px_28px_rgba(16,120,78,0.10)]">
+              <p className="text-sm font-extrabold uppercase tracking-wide text-emerald-900">First subscription</p>
+              <p className="mt-3 text-3xl font-black text-emerald-950 sm:text-4xl">₦{firstPrice.toLocaleString("en-NG")} <span className="text-sm font-bold text-emerald-800">/ month</span></p>
+              <p className="mt-2 text-sm font-medium text-emerald-800">Your initial payment</p>
             </div>
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center">
-              <p className="text-sm font-bold text-amber-900">Subsequent renewal</p>
-              <p className="mt-2 text-3xl font-black text-amber-950">₦{renewalPrice.toLocaleString("en-NG")}</p>
-              <p className="mt-1 text-xs text-amber-800">Each renewal after your first subscription</p>
+            <div className="rounded-3xl border border-amber-200 bg-gradient-to-br from-[#fff0bf] via-[#fff9e6] to-white p-6 text-center shadow-[0_12px_28px_rgba(180,120,20,0.10)]">
+              <p className="text-sm font-extrabold uppercase tracking-wide text-amber-900">Subsequent renewal</p>
+              <p className="mt-3 text-3xl font-black text-amber-950 sm:text-4xl">₦{renewalPrice.toLocaleString("en-NG")} <span className="text-sm font-bold text-amber-900">/ month</span></p>
+              <p className="mt-2 text-sm font-medium text-amber-900">Each renewal after your first subscription</p>
             </div>
           </div>
-          <div className="mt-6 text-center"><Link href="/subscribe" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-7 font-bold text-white shadow-md hover:bg-primary-dark">View subscription options</Link></div>
+          <div className="mt-7 text-center"><Link href="/register" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-800 to-emerald-600 px-8 py-3 font-extrabold text-white shadow-lg shadow-emerald-900/20 transition hover:-translate-y-0.5 hover:shadow-xl">Register to Subscribe</Link><p className="mt-2 text-xs font-medium text-slate-500">Create your student account to get started.</p></div>
         </div>
       </section>
 
