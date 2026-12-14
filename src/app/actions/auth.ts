@@ -10,6 +10,7 @@ import {
 import { generateReferralCode } from "@/lib/data/referral/codes";
 import { getReferralSettings } from "@/lib/data/referral/settings";
 import { attachSubjectsForUser } from "@/lib/data/student/mySubjects";
+import { notifyAdmins } from "@/lib/notifications/admin";
 
 export type AuthResult = { error?: string; success?: boolean };
 
@@ -54,6 +55,7 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
 
   const userId = signData.user?.id;
   if (userId) {
+    await notifyAdmins({ title: "New student registration", body: `${fullName} registered for an ExamBridge student account.`, actionUrl: "/admin/users", eventKey: "student_registered" });
     try {
       await attributeReferralOnSignup(userId, referralCode || null);
       await ensureStudentReferralProfile(userId);
@@ -71,15 +73,8 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
   const password = String(formData.get("password") || "");
   const fullName = String(formData.get("fullName") || "").trim();
   const phone = String(formData.get("phone") || "").trim();
-  const bankName = String(formData.get("bankName") || "").trim();
-  const accountNumber = String(formData.get("accountNumber") || "").trim();
-  const accountName = String(formData.get("accountName") || "").trim();
-
   if (!email || !password || !fullName) {
     return { error: "Name, email and password are required." };
-  }
-  if (!bankName || !accountNumber || !accountName) {
-    return { error: "Bank name, account number and account name are required." };
   }
   if (password.length < 6) {
     return { error: "Password must be at least 6 characters." };
@@ -166,9 +161,6 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
       .update({
         account_type: "agent",
         status: "pending",
-        bank_name: bankName,
-        account_number: accountNumber,
-        account_name: accountName,
         updated_at: new Date().toISOString(),
       })
       .eq("user_id", userId);
@@ -182,9 +174,6 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
         account_type: "agent",
         status: "pending",
         referral_code: code,
-        bank_name: bankName,
-        account_number: accountNumber,
-        account_name: accountName,
       });
       if (!rpErr) {
         lastErr = "";
@@ -197,18 +186,12 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
   }
 
   // Client navigates; avoid relying only on redirect throw from server actions
+  await notifyAdmins({ title: "New agent application", body: `${fullName} applied to join the ExamBridge Partner Programme.`, actionUrl: "/admin/referrals", eventKey: "agent_application_submitted" });
   return { success: true };
 }
 
 /** Logged-in student applies to become an agent (no second Auth account). */
 export async function applyAsAgent(formData: FormData): Promise<AuthResult> {
-  const bankName = String(formData.get("bankName") || "").trim();
-  const accountNumber = String(formData.get("accountNumber") || "").trim();
-  const accountName = String(formData.get("accountName") || "").trim();
-  if (!bankName || !accountNumber || !accountName) {
-    return { error: "Bank name, account number and account name are required." };
-  }
-
   const settings = await getReferralSettings();
   if (!settings.enabled || !settings.agentsEnabled || !settings.agentApplicationsOpen) {
     return { error: "This offer is no longer available for now. Please check back later." };
@@ -257,9 +240,6 @@ export async function applyAsAgent(formData: FormData): Promise<AuthResult> {
       .update({
         account_type: "agent",
         status: "pending",
-        bank_name: bankName,
-        account_number: accountNumber,
-        account_name: accountName,
         updated_at: new Date().toISOString(),
         review_note: null,
         reviewed_at: null,
@@ -267,6 +247,7 @@ export async function applyAsAgent(formData: FormData): Promise<AuthResult> {
       })
       .eq("user_id", user.id);
     if (upErr) return { error: upErr.message };
+    await notifyAdmins({ title: "New agent application", body: "An existing student applied to become an agent.", actionUrl: "/admin/referrals", eventKey: "agent_application_submitted" });
     return { success: true };
   }
 
@@ -278,9 +259,6 @@ export async function applyAsAgent(formData: FormData): Promise<AuthResult> {
       account_type: "agent",
       status: "pending",
       referral_code: code,
-      bank_name: bankName,
-      account_number: accountNumber,
-      account_name: accountName,
     });
     if (!rpErr) {
       lastErr = "";
@@ -290,6 +268,7 @@ export async function applyAsAgent(formData: FormData): Promise<AuthResult> {
     code = generateReferralCode(user.id + String(i) + Date.now());
   }
   if (lastErr) return { error: lastErr };
+  await notifyAdmins({ title: "New agent application", body: "An existing student applied to become an agent.", actionUrl: "/admin/referrals", eventKey: "agent_application_submitted" });
   return { success: true };
 }
 

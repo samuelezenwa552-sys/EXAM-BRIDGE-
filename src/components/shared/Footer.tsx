@@ -1,23 +1,12 @@
 import Logo from "@/components/brand/Logo";
 
-/**
- * Exam Bridge footer — intentionally minimal, styled after the reference:
- * deep-green curved "hill" band with a gold hairline.
- *
- * Content is only: the raw circular logo, the tagline, and the name.
- * No links, no columns, no copyright.
- */
 export default function Footer() {
   return (
     <footer className="footer-curve">
-      <div className="max-w-6xl mx-auto px-4 pt-12 pb-9 flex flex-col items-center gap-2 text-center">
-        <Logo size={44} />
-        <p className="text-[12px] text-[#A7F3D0] tracking-[0.08em]">
-          Learn • Prepare • Succeed
-        </p>
-        <p className="font-heading font-extrabold text-[17px] text-white">
-          Exam Bridge
-        </p>
+      <div className="mx-auto flex max-w-6xl flex-col items-center px-4 pb-8 pt-12 text-center">
+        <Logo size={68} />
+        <p className="mt-3 font-heading text-xl font-extrabold tracking-tight text-white">Exam Bridge</p>
+        <p className="mt-4 text-sm font-semibold text-white/80">© 2026</p>
       </div>
     </footer>
   );

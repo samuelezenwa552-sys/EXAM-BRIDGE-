@@ -31,6 +31,7 @@ type Props = {
   };
   settings: {
     subscription_price: string;
+    renewal_subscription_price: string;
     bank_name: string;
     account_name: string;
     account_number: string;

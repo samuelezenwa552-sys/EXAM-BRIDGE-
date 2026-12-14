@@ -72,15 +72,13 @@ export default function AgentRegisterForm() {
         from your profile.
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Input name="firstName" label="First name" required />
-        <Input name="middleName" label="Middle name" />
-        <Input name="surname" label="Surname" required />
+        <Input name="firstName" label="First name" placeholder="e.g. Ada" required />
+        <Input name="middleName" label="Middle name" placeholder="e.g. Grace" />
+        <Input name="surname" label="Surname" placeholder="e.g. Okafor" required />
       </div>
-      <Input name="email" type="email" label="Email" required />
-      <Input name="phone" type="tel" label="Phone" />
-      <Input name="bankName" label="Bank name" required />
-      <Input name="accountNumber" label="Account number" required />
-      <Input name="accountName" label="Account name" required />
+      <Input name="email" type="email" label="Email" placeholder="e.g. ada@example.com" required />
+      <Input name="phone" type="tel" label="Phone" placeholder="e.g. 08012345678" />
+      <div className="rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 to-amber-50 p-3 text-sm font-medium text-slate-700">You can add your bank account after registration from your agent dashboard. The admin must verify and approve it before payouts can be sent.</div>
       <PasswordInput name="password" label="Password" required minLength={6} />
       <PasswordInput
         name="confirmPassword"

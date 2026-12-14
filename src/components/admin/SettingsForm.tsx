@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 export type AdminSettingsValues = {
   subscription_price: string;
+  renewal_subscription_price: string;
   bank_name: string;
   account_name: string;
   account_number: string;
@@ -88,6 +89,7 @@ export default function SettingsForm({
     startTransition(async () => {
       const fd = new FormData();
       fd.set("subscription_price", v.subscription_price);
+      fd.set("renewal_subscription_price", v.renewal_subscription_price);
       fd.set("bank_name", v.bank_name);
       fd.set("account_name", v.account_name);
       fd.set("account_number", v.account_number);
@@ -173,6 +175,14 @@ export default function SettingsForm({
         type="number"
         value={v.subscription_price}
         onChange={(e) => set("subscription_price")(e.target.value)}
+      />
+
+      <Input
+        label="Subsequent subscription price (₦)"
+        type="number"
+        value={v.renewal_subscription_price || v.subscription_price}
+        onChange={(e) => set("renewal_subscription_price")(e.target.value)}
+        helperText="Charged after a student has had an earlier approved subscription. Agent commission on renewals remains OFF unless enabled separately in Referral Settings."
       />
 
       <Input

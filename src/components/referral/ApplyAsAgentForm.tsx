@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { applyAsAgent } from "@/app/actions/auth";
-import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 
 export default function ApplyAsAgentForm() {
@@ -46,9 +45,7 @@ export default function ApplyAsAgentForm() {
         Apply using your existing student account. You keep full access to subjects, CBT and materials.
         Agent tools unlock after admin approval.
       </p>
-      <Input name="bankName" label="Bank name" required />
-      <Input name="accountNumber" label="Account number" required />
-      <Input name="accountName" label="Account name" required />
+      <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm font-medium text-slate-700">After approval, add your bank account from the Agent Dashboard. The admin will verify and approve it before payouts can be sent.</div>
       <Button type="submit" fullWidth disabled={loading}>
         {loading ? "Submitting…" : "Submit agent application"}
       </Button>

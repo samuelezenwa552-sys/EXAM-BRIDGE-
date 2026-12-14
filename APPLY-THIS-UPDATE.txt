@@ -1,0 +1,20 @@
+EXAMBRIDGE UPDATE — RENEWAL PRICING, AGENT BANK VERIFICATION AND ADMIN NOTIFICATIONS
+
+1. Back up your current project and keep .env.local.
+2. Extract this ZIP into the project root, preserving the src/ paths and replacing files when prompted.
+3. Open Supabase SQL Editor and run EXAMBRIDGE_RENEWAL_AGENT_ACCOUNT_NOTIFICATIONS.sql once.
+4. Run npm install, then npm run build.
+5. Only after a successful build, commit and push to main; Vercel will deploy automatically.
+
+WHAT CHANGED
+- Admin settings now include a separate subsequent-subscription price. The server determines first vs renewal from prior approved payments; the amount cannot be selected by the browser.
+- Agent registration no longer collects bank details. Agents submit them from Agent Dashboard > Account Details; the request remains pending until admin review.
+- Admin receives notifications for student registrations, subscription receipts, agent applications, bank account submissions and withdrawal requests. The header bell shows a red unread dot; opening Notifications marks the admin inbox read. Notifications are grouped by action destination.
+- Agent registration intro is larger and uses a two-tone colour treatment, with example placeholders in the name/contact fields.
+- Landing-page footer now shows only the centered logo, Exam Bridge wordmark and © 2026.
+
+IMPORTANT
+- Referral commission on subsequent subscriptions remains OFF by default and is still controlled separately in Referral Settings.
+- Existing accounts, referrals, commissions, payment history and receipts are not deleted.
+- Bank account verification depends on the existing referral_bank_change_requests table and its review action.
+- The new SQL is additive and preserves existing settings and records.

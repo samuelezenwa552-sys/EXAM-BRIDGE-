@@ -1,6 +1,8 @@
 import { getReferrerAdminDetail } from "@/lib/data/referral/admin";
 import { formatNaira } from "@/lib/data/referral/money";
 import PayoutPanel from "@/components/referral/PayoutPanel";
+import BankChangeReview from "@/components/referral/BankChangeReview";
+import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -13,6 +15,8 @@ export default async function AdminReferrerDetailPage({
 }) {
   const { userId } = await params;
   const detail = await getReferrerAdminDetail(userId);
+  const supabase = await createClient();
+  const { data: bankRequest } = await supabase.from("referral_bank_change_requests").select("id,status,proposed_bank_name,proposed_account_number,proposed_account_name,created_at").eq("user_id", userId).eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!detail.profile) notFound();
   const prof = detail.profile.profiles as
     | { full_name?: string; email?: string; phone?: string }
@@ -50,6 +54,8 @@ export default async function AdminReferrerDetailPage({
           {detail.profile.account_name || "—"}
         </p>
       </div>
+
+      {bankRequest && <section className="rounded-xl border-2 border-amber-300 bg-amber-50 p-4 text-sm space-y-2"><h2 className="font-bold text-amber-950">Bank account awaiting verification</h2><p>Bank: {bankRequest.proposed_bank_name}</p><p>Account number: {bankRequest.proposed_account_number}</p><p>Account name: {bankRequest.proposed_account_name}</p><BankChangeReview requestId={bankRequest.id} status={bankRequest.status} /></section>}
 
       <PayoutPanel
         userId={userId}

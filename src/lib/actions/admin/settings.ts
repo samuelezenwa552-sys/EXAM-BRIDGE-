@@ -8,6 +8,7 @@ import { writeSecret } from "@/lib/data/secrets";
 // Public, non-sensitive settings — readable by any signed-in user (RLS).
 const KEYS = [
   "subscription_price",
+  "renewal_subscription_price",
   "bank_name",
   "account_name",
   "account_number",

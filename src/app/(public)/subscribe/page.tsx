@@ -25,6 +25,7 @@ export default async function SubscribePage() {
   const profile = await getCurrentProfile();
 
   let pending = false;
+  let previousApprovedPayments = 0;
   if (profile) {
     try {
       const supabase = await createClient();
@@ -36,12 +37,15 @@ export default async function SubscribePage() {
         .limit(1)
         .maybeSingle();
       pending = Boolean(data);
+      const { count } = await supabase.from("payments").select("id", { count: "exact", head: true }).eq("student_id", profile.id).eq("status", "approved");
+      previousApprovedPayments = count || 0;
     } catch {
       pending = false;
     }
   }
 
-  const price = Number(settings.subscription_price || 0) || 0;
+  const isRenewal = previousApprovedPayments > 0;
+  const price = Number(isRenewal ? settings.renewal_subscription_price : settings.subscription_price) || 0;
   const automated =
     settings.payment_mode === "flutterwave" &&
     Boolean(settings.flutterwave_public_key);
@@ -60,14 +64,14 @@ export default async function SubscribePage() {
             className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-secondary/15"
           />
           <p className="text-[11px] uppercase tracking-[0.14em] text-[#A7F3D0]">
-            {settings.app_name || "Exam Bridge"} Premium
+            {settings.app_name || "Exam Bridge"} Premium · {isRenewal ? "Renewal" : "First subscription"}
           </p>
           <p className="text-4xl font-heading font-extrabold mt-1.5">
             ₦{price.toLocaleString()}{" "}
             <span className="text-base font-semibold text-[#D1FAE5]">/ month</span>
           </p>
           <p className="text-[13px] text-[#D1FAE5] mt-2">
-            Videos, PDF notes and unlimited CBT practice — with offline downloads.
+            {isRenewal ? "Renew your access to continue learning." : "Videos, PDF notes and unlimited CBT practice — with offline downloads."}
           </p>
         </div>
 

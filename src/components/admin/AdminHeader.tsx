@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
 import Logo from "@/components/brand/Logo";
+import AdminNotificationBell from "@/components/admin/AdminNotificationBell";
 import {
   useAdminMenu,
   useAdminUser,
@@ -71,6 +72,7 @@ export default function AdminHeader({
 
         <div className="flex items-center gap-2 flex-shrink-0">
           {actions}
+          <AdminNotificationBell />
           <Link
             href="/admin/profile"
             className="flex items-center gap-2 pl-2 border-l border-border min-h-[44px]"

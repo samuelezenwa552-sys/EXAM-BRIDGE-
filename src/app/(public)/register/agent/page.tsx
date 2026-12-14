@@ -9,14 +9,14 @@ export default async function AgentRegisterPage() {
   return (
     <div className="min-h-screen bg-page flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md space-y-6">
-        <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-white via-emerald-50 to-amber-50 p-6 text-center shadow-lg space-y-3">
-          <div className="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-700">ExamBridge Partner Programme</div>
+        <div className="rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-100 via-sky-50 to-amber-100 p-7 text-center shadow-xl space-y-4">
+          <div className="text-sm font-black uppercase tracking-[0.22em] text-emerald-800">ExamBridge Partner Programme</div>
         <div className="text-center space-y-2">
           <Logo size={56} className="mx-auto" />
-          <h1 className="font-heading text-2xl font-bold text-text-primary">
+          <h1 className="font-heading text-3xl font-extrabold text-emerald-950">
             Independent Agent
           </h1>
-          <p className="text-sm text-text-secondary">
+          <p className="text-base font-semibold leading-relaxed text-emerald-900">
             Promote ExamBridge and earn commission when students you refer subscribe. No course access is required to become an agent. Admin approval is required.
           </p>
         </div>

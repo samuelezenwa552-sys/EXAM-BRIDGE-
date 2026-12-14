@@ -1,3 +1,4 @@
+
 import AdminHeader from "@/components/admin/AdminHeader";
 import AdminProfileHub from "@/components/admin/AdminProfileHub";
 import { createClient } from "@/lib/supabase/server";
@@ -10,9 +11,11 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminProfilePage() {
   const supabase = await createClient();
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
   if (!user) redirect("/admin/login");
 
   const { data: profile } = await supabase
@@ -21,7 +24,9 @@ export default async function AdminProfilePage() {
     .eq("id", user.id)
     .single();
 
-  if (!profile || profile.role !== "admin") redirect("/admin/login");
+  if (!profile || profile.role !== "admin") {
+    redirect("/admin/login");
+  }
 
   const avatarDisplay = await resolveAvatarUrl(profile.avatar_url);
 
@@ -32,8 +37,12 @@ export default async function AdminProfilePage() {
 
   return (
     <div>
-      <AdminHeader title="Profile" subtitle="Account & platform settings" />
-      <div className="px-4 sm:px-6 py-5">
+      <AdminHeader
+        title="Profile"
+        subtitle="Account & platform settings"
+      />
+
+      <div className="px-4 py-5 sm:px-6">
         <AdminProfileHub
           fullName={profile.full_name || ""}
           email={profile.email || user.email || ""}
@@ -48,12 +57,17 @@ export default async function AdminProfilePage() {
           }}
           settings={{
             subscription_price: settings.subscription_price || "5000",
+            renewal_subscription_price:
+              settings.renewal_subscription_price ||
+              settings.subscription_price ||
+              "5000",
             bank_name: settings.bank_name || "",
             account_name: settings.account_name || "",
             account_number: settings.account_number || "",
             telegram_support_url: settings.telegram_support_url || "",
             payment_mode: settings.payment_mode || "manual",
-            flutterwave_public_key: settings.flutterwave_public_key || "",
+            flutterwave_public_key:
+              settings.flutterwave_public_key || "",
             videos_global: settings.videos_global || "hold",
           }}
         />

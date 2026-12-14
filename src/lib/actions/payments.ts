@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getPublicSettings } from "@/lib/data/student/settings";
 import { getFlutterwaveSecret } from "@/lib/data/platformSettings";
 import { initFlutterwavePayment } from "@/lib/payments/flutterwave";
+import { notifyAdmins } from "@/lib/notifications/admin";
 
 function siteUrl(): string {
   const raw =
@@ -58,7 +59,8 @@ export async function submitPayment(formData: FormData) {
   }
 
   const settings = await getPublicSettings();
-  const amount = Number(settings.subscription_price || 0) || 0;
+  const { count: approvedCount } = await supabase.from("payments").select("id", { count: "exact", head: true }).eq("student_id", user.id).eq("status", "approved");
+  const amount = Number((approvedCount || 0) > 0 ? settings.renewal_subscription_price : settings.subscription_price) || 0;
 
   const path = `${user.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
   const { error: upErr } = await supabase.storage
@@ -75,6 +77,7 @@ export async function submitPayment(formData: FormData) {
     receipt_name,
   });
   if (error) return { success: false as const, error: error.message };
+  await notifyAdmins({ title: "Student subscription awaiting approval", body: `${receipt_name} submitted a subscription payment receipt for review.`, actionUrl: "/admin/payments", eventKey: "subscription_payment_submitted" });
 
   revalidatePath("/subscribe");
   revalidatePath("/admin/payments");
@@ -103,7 +106,8 @@ export async function startFlutterwavePayment(): Promise<
     };
   }
 
-  const amount = Number(settings.subscription_price || 0) || 0;
+  const { count: approvedCount } = await supabase.from("payments").select("id", { count: "exact", head: true }).eq("student_id", user.id).eq("status", "approved");
+  const amount = Number((approvedCount || 0) > 0 ? settings.renewal_subscription_price : settings.subscription_price) || 0;
   if (amount <= 0) return { ok: false, error: "Invalid subscription price." };
 
   const { data: profile } = await supabase

@@ -7,6 +7,7 @@ import {
   getReferralSettings,
   nairaToKobo,
 } from "@/lib/data/referral/settings";
+import { notifyAdmins } from "@/lib/notifications/admin";
 
 function adminOrUser() {
   try {
@@ -152,8 +153,8 @@ export async function requestBankDetailChange(input: {
   if (!profile || profile.account_type !== "agent") {
     return { error: "Only agents can request bank detail changes" };
   }
-  if (profile.status !== "active") {
-    return { error: "Agent account must be active to change bank details" };
+  if (!["active", "pending"].includes(profile.status)) {
+    return { error: "Only pending or approved agents can submit bank details" };
   }
 
   const { data: pending } = await supabase
@@ -173,6 +174,7 @@ export async function requestBankDetailChange(input: {
     status: "pending",
   });
   if (error) return { error: error.message };
+  await notifyAdmins({ title: "Agent bank account submitted", body: "An agent submitted bank details for verification and approval.", actionUrl: "/admin/referrals", eventKey: "agent_bank_account_submitted" });
   return { success: true as const };
 }
 
@@ -220,6 +222,7 @@ export async function requestWithdrawal(note?: string) {
     note: note || null,
   });
   if (error) return { error: error.message };
+  await notifyAdmins({ title: "Agent withdrawal requested", body: "An agent requested a commission withdrawal. Review the referral payout queue.", actionUrl: "/admin/referrals/payouts", eventKey: "agent_withdrawal_requested" });
   return { success: true as const };
 }
 

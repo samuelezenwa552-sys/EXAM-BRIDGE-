@@ -433,6 +433,8 @@ export async function reviewBankChangeRequest(
         ? "Your new bank details are now active for commission payouts."
         : note || "Your bank detail change request was rejected.",
     read: false,
+    audience: "agent",
+    action_url: "/agent/account",
   });
 
   await audit(admin as never, auth.userId!, "bank_change_" + decision, "bank_change_request", requestId, {
