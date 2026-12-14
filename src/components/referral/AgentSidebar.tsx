@@ -75,14 +75,14 @@ export default function AgentSidebar({ mode }: Props) {
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-[60]">
+        <div className="fixed inset-0 z-[110]">
           <button
             type="button"
             aria-label="Close agent menu"
             onClick={() => setOpen(false)}
             className="absolute inset-0 h-full w-full bg-black/50"
           />
-          <aside className="absolute inset-y-0 left-0 flex w-[min(50vw,320px)] min-w-0 flex-col border-r border-emerald-900 bg-[#087A3D] text-white shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 flex w-[min(50vw,320px)] min-w-[min(50vw,240px)] max-w-[320px] flex-col border-r border-emerald-900 bg-[#087A3D] text-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/20 px-4 py-4">
               <div>
                 <p className="font-semibold text-white">Agent Menu</p>

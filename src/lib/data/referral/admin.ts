@@ -69,7 +69,7 @@ export async function listAgentProfiles(
     .limit(500);
 
   if (error) {
-    return { rows: [], error: error.message };
+    return { rows: [], error: error.message || error.code || "Unknown referral profile query error" };
   }
 
   const rows = data || [];
@@ -86,9 +86,15 @@ export async function listAgentProfiles(
     .in("id", ids);
 
   if (agentProfilesError) {
+    console.error("Referral admin: agent profile lookup failed", {
+      code: agentProfilesError.code,
+      message: agentProfilesError.message,
+      details: agentProfilesError.details,
+      hint: agentProfilesError.hint,
+    });
     return {
       rows: [],
-      error: `Agent profile details failed: ${agentProfilesError.message}`,
+      error: `Agent profile lookup: ${agentProfilesError.message || agentProfilesError.code || "Unknown database error"}`,
     };
   }
 
@@ -111,18 +117,24 @@ export async function listAgentProfiles(
       .in("referrer_user_id", ids),
   ]);
 
+  const countErrors: string[] = [];
   if (referralError) {
-    return {
-      rows: [],
-      error: `Agent registration counts failed: ${referralError.message}`,
-    };
+    console.error("Referral admin: referral count query failed", {
+      code: referralError.code,
+      message: referralError.message,
+      details: referralError.details,
+      hint: referralError.hint,
+    });
+    countErrors.push(`Referral counts: ${referralError.message || referralError.code || "Unknown database error"}`);
   }
-
   if (commissionError) {
-    return {
-      rows: [],
-      error: `Agent subscription counts failed: ${commissionError.message}`,
-    };
+    console.error("Referral admin: commission count query failed", {
+      code: commissionError.code,
+      message: commissionError.message,
+      details: commissionError.details,
+      hint: commissionError.hint,
+    });
+    countErrors.push(`Commission counts: ${commissionError.message || commissionError.code || "Unknown database error"}`);
   }
 
   const referralCounts = new Map<string, number>();
@@ -164,9 +176,9 @@ export async function listAgentProfiles(
     ...row,
     profiles: agentProfileMap.get(String(row.user_id)) || null,
     registered_count:
-      referralCounts.get(String(row.user_id)) || 0,
+      referralError ? 0 : referralCounts.get(String(row.user_id)) || 0,
     subscribed_count:
-      subscribedCounts.get(String(row.user_id)) || 0,
+      commissionError ? 0 : subscribedCounts.get(String(row.user_id)) || 0,
     awaiting_payout_count:
       awaitingPayoutCounts.get(String(row.user_id)) || 0,
   }));
@@ -183,7 +195,7 @@ export async function listAgentProfiles(
 
   return {
     rows: enriched,
-    error: null,
+    error: countErrors.length ? countErrors.join(" · ") : null,
   };
 }
 
@@ -205,7 +217,7 @@ export async function listPendingAgentBankRequests(): Promise<{
   if (error) {
     return {
       rows: [],
-      error: error.message,
+      error: error.message || error.code || "Unknown bank requests query error",
     };
   }
 
@@ -231,7 +243,7 @@ export async function listPendingAgentBankRequests(): Promise<{
   if (profileError) {
     return {
       rows: [],
-      error: `Bank requests loaded, but applicant details failed: ${profileError.message}`,
+      error: `Bank requests loaded, but applicant details failed: ${profileError.message || profileError.code || "Unknown applicant profile query error"}`,
     };
   }
 
@@ -419,15 +431,25 @@ export async function referralAdminStats() {
       .select("amount_kobo, status"),
   ]);
 
-  const errors = [
-    agents.error,
-    pendingAgents.error,
-    bankRequests.error,
-    commissions.error,
-    payouts.error,
-  ]
-    .filter(Boolean)
-    .map((item) => item!.message);
+  const errors: string[] = [];
+  const statResults = [
+    { label: "Agent totals", result: agents },
+    { label: "Pending-agent totals", result: pendingAgents },
+    { label: "Pending bank-account totals", result: bankRequests },
+    { label: "Commission totals", result: commissions },
+    { label: "Payout totals", result: payouts },
+  ];
+  for (const entry of statResults) {
+    if (!entry.result.error) continue;
+    const item = entry.result.error;
+    console.error(`Referral admin: ${entry.label} query failed`, {
+      code: item.code,
+      message: item.message,
+      details: item.details,
+      hint: item.hint,
+    });
+    errors.push(`${entry.label}: ${item.message || item.code || "Unknown database error"}`);
+  }
 
   const allCommissions = commissions.data || [];
 
