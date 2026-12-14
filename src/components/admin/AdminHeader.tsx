@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
+import Logo from "@/components/brand/Logo";
 import {
   useAdminMenu,
   useAdminUser,
@@ -53,7 +54,9 @@ export default function AdminHeader({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <Logo size={32} />
+            <div className="min-w-0">
             <h1 className="text-lg font-heading font-semibold text-text-primary truncate">
               {title}
             </h1>
@@ -62,6 +65,7 @@ export default function AdminHeader({
                 {subtitle}
               </p>
             )}
+            </div>
           </div>
         </div>
 

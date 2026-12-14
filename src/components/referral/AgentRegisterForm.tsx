@@ -21,6 +21,11 @@ export default function AgentRegisterForm() {
     setSuccess(null);
     try {
       const formData = new FormData(e.currentTarget);
+      const firstName = String(formData.get("firstName") || "").trim();
+      const middleName = String(formData.get("middleName") || "").trim();
+      const surname = String(formData.get("surname") || "").trim();
+      if (!firstName || !surname) { setError("Enter your first name and surname."); return; }
+      formData.set("fullName", [firstName, middleName, surname].filter(Boolean).join(" "));
       const password = String(formData.get("password") || "");
       const confirm = String(formData.get("confirmPassword") || "");
       if (password !== confirm) {
@@ -66,7 +71,11 @@ export default function AgentRegisterForm() {
         </Link>{" "}
         from your profile.
       </p>
-      <Input name="fullName" label="Full name" required />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Input name="firstName" label="First name" required />
+        <Input name="middleName" label="Middle name" />
+        <Input name="surname" label="Surname" required />
+      </div>
       <Input name="email" type="email" label="Email" required />
       <Input name="phone" type="tel" label="Phone" />
       <Input name="bankName" label="Bank name" required />

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
-import StudentHeader from "@/components/student/StudentHeader";
 import Card from "@/components/ui/Card";
+import StudentHeader from "@/components/student/StudentHeader";
 import Button from "@/components/ui/Button";
 import Section from "@/components/ui/Section";
 import SubscriptionPrompt from "@/components/student/SubscriptionPrompt";
@@ -14,12 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const quickTiles = [
-  { href: "/subjects", label: "Subjects", sub: "Browse & study" },
-  { href: "/cbt", label: "CBT Practice", sub: "Timed exams" },
-  { href: "/progress", label: "Progress", sub: "Track learning" },
-  { href: "/results", label: "Results", sub: "Past scores" },
-];
+
 
 export default async function DashboardPage() {
   const profile = await getCurrentProfile();
@@ -36,12 +31,6 @@ export default async function DashboardPage() {
     slug: string;
     color: string | null;
     topicCount: number;
-  }[] = [];
-  let notifications: {
-    id: string;
-    title: string;
-    created_at: string;
-    read: boolean;
   }[] = [];
   let continueTopic: {
     title: string;
@@ -83,13 +72,6 @@ export default async function DashboardPage() {
         }
       }
 
-      const { data: notifs } = await supabase
-        .from("notifications")
-        .select("id, title, created_at, read")
-        .eq("student_id", profile.id)
-        .order("created_at", { ascending: false })
-        .limit(3);
-      notifications = (notifs as typeof notifications) || [];
 
     }
 
@@ -229,59 +211,13 @@ export default async function DashboardPage() {
           </div>
         )}
 
-        {/* Notifications */}
-        {notifications.length > 0 && (
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <h2 className="font-heading font-semibold text-text-primary">
-                Notifications
-              </h2>
-              <Link href="/notifications" className="text-xs text-primary font-medium">
-                View all
-              </Link>
-            </div>
-            <Card className="divide-y divide-border p-0 overflow-hidden">
-              {notifications.map((n) => (
-                <div key={n.id} className="px-4 py-3 flex items-start gap-2">
-                  {!n.read && (
-                    <span className="mt-1.5 w-2 h-2 rounded-full bg-primary shrink-0" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-text-primary line-clamp-1">
-                      {n.title}
-                    </p>
-                    <p className="text-[10px] text-text-muted">
-                      {new Date(n.created_at).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </Card>
-          </div>
-        )}
-
         {/* Quick tiles */}
-        <Section title="Quick actions" tint="gold">
-        <div className="grid grid-cols-2 gap-3">
-          {[
-            { ...quickTiles[0], iconBg: "bg-primary-light text-primary", icon: "📖" },
-            { ...quickTiles[1], iconBg: "bg-accent-light text-accent-dark", icon: "📝" },
-            { ...quickTiles[2], iconBg: "bg-sky-100 text-sky-700", icon: "📊" },
-            { ...quickTiles[3], iconBg: "bg-amber-50 text-amber-700", icon: "🏆" },
-          ].map((tile) => (
-            <Link
-              key={tile.href}
-              href={tile.href}
-              className="rounded-2xl border border-amber-100 bg-surface p-4 hover:border-primary/30 min-h-[88px] shadow-sm"
-            >
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm mb-2 ${tile.iconBg}`}>
-                {tile.icon}
-              </div>
-              <p className="text-sm font-semibold text-text-primary">{tile.label}</p>
-              <p className="text-xs text-text-muted mt-0.5">{tile.sub}</p>
-            </Link>
-          ))}
-        </div>
+        <Section title="Quick action" tint="gold">
+          <Link href="/cbt" className="flex min-h-[104px] items-center gap-4 rounded-2xl border border-amber-200 bg-white p-5 shadow-sm hover:border-primary/40">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-2xl">📝</span>
+            <span><span className="block font-semibold text-text-primary">CBT Practice</span><span className="mt-1 block text-sm text-text-muted">Take timed practice exams</span></span>
+            <span className="ml-auto text-xl text-primary">›</span>
+          </Link>
         </Section>
 
       </div>

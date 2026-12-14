@@ -16,6 +16,7 @@ type Unpaid = {
   amount_kobo: number;
   referred_user_id: string;
   created_at: string;
+  referred_student_name?: string;
 };
 
 export default function PayoutPanel({
@@ -64,7 +65,7 @@ export default function PayoutPanel({
                   onChange={() => toggle(u.id)}
                 />
                 <span className="flex-1 truncate text-text-secondary">
-                  {u.referred_user_id.slice(0, 8)}…
+                  {u.referred_student_name || `Student ${u.referred_user_id.slice(0, 8)}`}
                 </span>
                 <span className="font-medium">{formatNaira(u.amount_kobo)}</span>
               </li>

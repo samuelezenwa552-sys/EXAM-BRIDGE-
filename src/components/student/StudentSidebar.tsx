@@ -65,7 +65,7 @@ export default function StudentSidebar({
 
       <aside
         className={cn(
-          "fixed lg:sticky top-0 left-0 z-50 h-screen w-[80%] max-w-[320px] lg:w-64 bg-surface border-r border-border flex flex-col transition-transform duration-200 ease-out",
+          "fixed lg:sticky top-0 left-0 z-50 h-screen w-[50vw] max-w-[280px] lg:w-64 bg-[#087A3D] text-white border-r border-emerald-900 lg:bg-surface lg:text-text-primary lg:border-border flex flex-col transition-transform duration-200 ease-out",
           open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
@@ -86,7 +86,7 @@ export default function StudentSidebar({
           <button
             type="button"
             onClick={onClose}
-            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-text-secondary hover:bg-primary-light hover:text-primary"
+            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-white hover:bg-white/15 hover:text-white lg:text-text-secondary lg:hover:bg-primary-light lg:hover:text-primary"
             aria-label="Close menu"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -109,8 +109,8 @@ export default function StudentSidebar({
               className={cn(
                 "flex items-center min-h-[44px] px-3 rounded-xl text-sm font-medium transition-colors",
                 isActive(item.href)
-                  ? "bg-primary-light text-primary"
-                  : "text-text-secondary hover:bg-primary-light/60 hover:text-primary"
+                  ? "bg-white/20 text-white lg:bg-primary-light lg:text-primary"
+                  : "text-white/90 hover:bg-white/15 hover:text-white lg:text-text-secondary lg:hover:bg-primary-light/60 lg:hover:text-primary"
               )}
             >
               {item.label}
@@ -118,12 +118,12 @@ export default function StudentSidebar({
           ))}
           {hasAgentAccess ? (
             <Link href="/agent/dashboard" onClick={onClose}
-              className="flex min-h-[44px] items-center rounded-xl bg-emerald-50 px-3 text-sm font-bold text-emerald-800 hover:bg-emerald-100">
+              className="flex min-h-[44px] items-center rounded-xl bg-white/15 px-3 text-sm font-medium text-white hover:bg-white/25">
               Open Agent Dashboard →
             </Link>
           ) : (
             <Link href="/profile/apply-agent" onClick={onClose}
-              className="flex min-h-[44px] items-center rounded-xl bg-amber-50 px-3 text-sm font-bold text-amber-900 hover:bg-amber-100">
+              className="flex min-h-[44px] items-center rounded-xl bg-white/15 px-3 text-sm font-medium text-white hover:bg-white/25">
               Become an Agent →
             </Link>
           )}
@@ -151,14 +151,14 @@ export default function StudentSidebar({
           <Link
             href="/profile"
             onClick={onClose}
-            className="flex items-center gap-3 min-h-[52px] px-2 rounded-xl hover:bg-primary-light/50"
+            className="flex items-center gap-3 min-h-[52px] px-2 rounded-xl hover:bg-white/10 lg:hover:bg-primary-light/50"
           >
             <Avatar initials={initials} src={avatarUrl} size="md" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-text-primary truncate">
+              <p className="text-sm font-semibold text-white truncate lg:text-text-primary">
                 {userName}
               </p>
-              <p className="text-xs text-text-muted">View profile</p>
+              <p className="text-xs text-emerald-100 lg:text-text-muted">View profile</p>
             </div>
           </Link>
         </div>

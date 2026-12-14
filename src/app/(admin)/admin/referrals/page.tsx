@@ -4,7 +4,6 @@ import {
   referralAdminStats,
 } from "@/lib/data/referral/admin";
 import { formatNaira } from "@/lib/data/referral/money";
-import { setAgentStatus } from "@/lib/actions/referral/admin";
 import AgentStatusButtons from "@/components/referral/AgentStatusButtons";
 
 export const dynamic = "force-dynamic";
@@ -68,7 +67,8 @@ export default async function AdminReferralsPage() {
                 <th className="p-3">Type</th>
                 <th className="p-3">Status</th>
                 <th className="p-3">Code</th>
-                <th className="p-3"></th>
+                <th className="p-3">Email</th>
+                <th className="p-3">Agent account</th>
               </tr>
             </thead>
             <tbody>
@@ -78,27 +78,14 @@ export default async function AdminReferralsPage() {
                   | null;
                 return (
                   <tr key={String(p.id)} className="border-t border-border">
-                    <td className="p-3">
-                      <p className="font-medium">
-                        {prof?.full_name || "—"}
-                      </p>
-                      <p className="text-xs text-text-muted">{prof?.email}</p>
-                    </td>
+                    <td className="p-3 font-medium">{prof?.full_name || "—"}</td>
                     <td className="p-3 capitalize">{String(p.account_type)}</td>
                     <td className="p-3 capitalize">{String(p.status)}</td>
-                    <td className="p-3 font-mono text-xs">
-                      {String(p.referral_code)}
-                    </td>
+                    <td className="p-3 font-mono text-xs">{String(p.referral_code)}</td>
+                    <td className="p-3 text-xs">{prof?.email || "—"}</td>
                     <td className="p-3 space-y-1">
-                      <Link
-                        href={`/admin/referrals/${p.user_id}`}
-                        className="text-primary text-xs font-medium"
-                      >
-                        Open
-                      </Link>
-                      {p.account_type === "agent" && (
-                        <AgentStatusButtons userId={String(p.user_id)} />
-                      )}
+                      <Link href={`/admin/referrals/${p.user_id}`} className="inline-flex rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white">View account &amp; pay</Link>
+                      {p.account_type === "agent" && <AgentStatusButtons userId={String(p.user_id)} />}
                     </td>
                   </tr>
                 );

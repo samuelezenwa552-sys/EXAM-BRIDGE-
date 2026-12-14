@@ -49,10 +49,19 @@ export async function getReferrerAdminDetail(userId: string) {
     .select("*")
     .eq("recipient_user_id", userId)
     .order("created_at", { ascending: false });
-  const unpaid = (commissions || []).filter((c) => c.status === "unpaid");
+  const referredIds = Array.from(new Set((commissions || []).map((c) => c.referred_user_id).filter(Boolean)));
+  const { data: referredProfiles } = referredIds.length
+    ? await admin.from("profiles").select("id, full_name, email").in("id", referredIds)
+    : { data: [] };
+  const referredMap = new Map((referredProfiles || []).map((row) => [row.id, row]));
+  const commissionsWithStudents = (commissions || []).map((commission) => ({
+    ...commission,
+    referred_student: referredMap.get(commission.referred_user_id) || null,
+  }));
+  const unpaid = commissionsWithStudents.filter((c) => c.status === "unpaid");
   return {
     profile,
-    commissions: commissions || [],
+    commissions: commissionsWithStudents,
     referrals: referrals || [],
     payouts: payouts || [],
     unpaid,

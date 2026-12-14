@@ -1,0 +1,21 @@
+EXAMBRIDGE ADMIN DASHBOARD + REFERRAL UPDATE
+
+1. Extract this ZIP directly into the existing exam-bridge project root.
+2. Choose Replace/Overwrite when Windows asks.
+3. Do not delete .env.local, node_modules, .git, or any existing project folders.
+4. No Supabase SQL migration is required for this update. It reuses the existing referral profiles, commissions, payouts, receipt storage, and withdrawal settings.
+5. In CMD, run:
+   npm run build
+6. If the build succeeds, commit and push:
+   git add -A
+   git commit -m "Refine admin dashboard and referral payout workflow"
+   git push origin main
+
+Changes included:
+- Admin header now displays the ExamBridge logo.
+- Admin dashboard retains the hero, latest-subject shortcut, Students and Payments cards only. Removed overview stats, subscription-rate chart, newly-added subjects, dashboard notifications and recent activity.
+- Admin, student and agent mobile menus use a green drawer capped at half the screen width; menu text is less heavy.
+- Student dashboard removes its notification panel and keeps CBT Practice as its only quick action.
+- Agent registration collects First name, Middle name and Surname, then combines them for the existing account profile field.
+- Admin referral table has separate name, type, status, referral code, email and account/payment access columns.
+- Admin payout selection shows referred students' names where available. Existing server-side payout receipt requirement and agent receipt page remain in use.

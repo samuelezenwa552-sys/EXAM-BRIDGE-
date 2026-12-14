@@ -58,6 +58,7 @@ export default async function AdminReferrerDetailPage({
           amount_kobo: Number(c.amount_kobo),
           referred_user_id: c.referred_user_id,
           created_at: c.created_at,
+          referred_student_name: (c as typeof c & { referred_student?: { full_name?: string; email?: string } | null }).referred_student?.full_name || (c as typeof c & { referred_student?: { email?: string } | null }).referred_student?.email || "Referred student",
         }))}
       />
 
