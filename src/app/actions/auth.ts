@@ -9,12 +9,25 @@ import {
 } from "@/lib/actions/referral/core";
 import { generateReferralCode } from "@/lib/data/referral/codes";
 import { getReferralSettings } from "@/lib/data/referral/settings";
+import { attachSubjectsForUser, listSubjectsForPicker } from "@/lib/data/student/mySubjects";
 
-export type AuthResult = { error?: string; success?: boolean; userId?: string; fullName?: string; email?: string };
+export type AuthResult = { error?: string; success?: boolean };
+
+export async function getRegistrationSubjects() {
+  try {
+    return await listSubjectsForPicker();
+  } catch (error) {
+    console.error("Could not load registration subjects", error);
+    return [];
+  }
+}
 
 const GENERIC_AUTH_ERROR = "Invalid email or password.";
 
-export async function signUpStudent(formData: FormData): Promise<AuthResult> {
+export async function signUpStudent(
+  formData: FormData,
+  selectedSubjectIds: string[] = []
+): Promise<AuthResult> {
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
   const firstName = String(formData.get("firstName") || "").trim();
@@ -23,11 +36,6 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   const fullName = [firstName, middleName, lastName].filter(Boolean).join(" ");
   const phone = String(formData.get("phone") || "").trim();
   const stateOfOrigin = String(formData.get("stateOfOrigin") || "").trim();
-  let subjectIds: string[] = [];
-  try {
-    const parsed = JSON.parse(String(formData.get("subjectIds") || "[]"));
-    if (Array.isArray(parsed)) subjectIds = [...new Set(parsed.filter((v): v is string => typeof v === "string"))];
-  } catch { /* invalid subject selection handled below */ }
 
   if (!email || !password || !firstName || !lastName) {
     return { error: "First name, surname, email and password are required." };
@@ -35,7 +43,6 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   if (!stateOfOrigin) {
     return { error: "State of origin is required." };
   }
-  if (!subjectIds.length) return { error: "Select at least one subject." };
   if (password.length < 6) {
     return { error: "Password must be at least 6 characters." };
   }
@@ -43,15 +50,6 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   const referralCode = String(formData.get("ref") || formData.get("referralCode") || "").trim();
 
   const supabase = await createClient();
-  const { data: validSubjects, error: subjectError } = await supabase
-    .from("subjects")
-    .select("id")
-    .in("id", subjectIds)
-    .eq("is_active", true);
-  if (subjectError) return { error: "Could not validate your subject selections. Please try again." };
-  subjectIds = (validSubjects || []).map((row: { id: string }) => row.id);
-  if (!subjectIds.length) return { error: "Please select at least one available subject." };
-
   const { data: signData, error } = await supabase.auth.signUp({
     email,
     password,
@@ -64,7 +62,6 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
         phone,
         state_of_origin: stateOfOrigin,
         account_type: "student",
-        subject_ids: subjectIds,
       },
     },
   });
@@ -72,15 +69,30 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   if (error) return { error: error.message };
 
   const userId = signData.user?.id;
-  if (userId) {
-    try {
-      await attributeReferralOnSignup(userId, referralCode || null);
-      await ensureStudentReferralProfile(userId);
-    } catch (e) {
-      console.error("post-signup referral", e);
+  if (!userId) {
+    return { error: "Your account could not be created. Please try again." };
+  }
+
+  // Save the student's choices using the server-side account identity. This also
+  // works when Supabase email confirmation is enabled and no browser session exists.
+  if (selectedSubjectIds.length) {
+    const subjectResult = await attachSubjectsForUser(userId, selectedSubjectIds);
+    if (subjectResult.error) {
+      console.error("Could not save subjects after signup", subjectResult.error);
+      return {
+        error: "Your account was created, but we could not save your subjects. Please sign in and choose them from My Subjects.",
+      };
     }
   }
-  redirect("/dashboard");
+
+  try {
+    await attributeReferralOnSignup(userId, referralCode || null);
+    await ensureStudentReferralProfile(userId);
+  } catch (e) {
+    console.error("post-signup referral", e);
+  }
+
+  return { success: true };
 }
 
 export async function signUpAgent(formData: FormData): Promise<AuthResult> {
@@ -375,12 +387,7 @@ export async function signInStudent(formData: FormData): Promise<AuthResult> {
     await supabase.auth.signOut();
     return { error: GENERIC_AUTH_ERROR };
   }
-  return {
-    success: true,
-    userId: data.user.id,
-    fullName: String(data.user.user_metadata?.full_name || data.user.email || "Student"),
-    email: data.user.email || email,
-  };
+  redirect("/dashboard");
 }
 
 export async function signInAdmin(formData: FormData): Promise<AuthResult> {
