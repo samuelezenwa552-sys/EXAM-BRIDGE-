@@ -174,8 +174,9 @@ export async function requestBankDetailChange(input: {
     status: "pending",
   });
   if (error) return { error: error.message };
-  await notifyAdmins({ title: "Agent bank account submitted", body: "An agent submitted bank details for verification and approval.", actionUrl: "/admin/referrals", eventKey: "agent_bank_account_submitted" });
-  return { success: true as const };
+  const adminAlert = await notifyAdmins({ title: "Agent bank account submitted", body: "An agent submitted bank details for verification and approval.", actionUrl: "/admin/referrals?view=bank", eventKey: "agent_bank_account_submitted" });
+  if (!adminAlert.sent) console.error("Bank request saved but admin notification was not delivered:", adminAlert.error);
+  return { success: true as const, notificationWarning: adminAlert.sent ? undefined : "Your bank request was saved, but the admin alert could not be delivered. Please contact support." };
 }
 
 /** @deprecated Use requestBankDetailChange — direct bank updates are blocked by RLS. */

@@ -1,7 +1,7 @@
 
 import Link from "next/link";
 import {
-  listReferralProfiles,
+  listAgentProfiles,
   listPendingAgentBankRequests,
   referralAdminStats,
 } from "@/lib/data/referral/admin";
@@ -11,322 +11,345 @@ import BankChangeReview from "@/components/referral/BankChangeReview";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminReferralsPage() {
-  const [stats, profileResult, bankResult] = await Promise.all([
-    referralAdminStats(),
-    listReferralProfiles(),
-    listPendingAgentBankRequests(),
-  ]);
+type View = "pending" | "confirmed" | "bank";
 
-  const profiles = profileResult.profiles;
-  const agents = profiles.filter(
-    (profile) => profile.account_type === "agent"
-  );
+export default async function AdminReferralsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const params = await searchParams;
+
+  const view: View =
+    params.view === "confirmed" || params.view === "bank"
+      ? params.view
+      : "pending";
+
+  const [stats, pendingResult, activeResult, bankResult] =
+    await Promise.all([
+      referralAdminStats(),
+      listAgentProfiles("pending"),
+      listAgentProfiles("active"),
+      listPendingAgentBankRequests(),
+    ]);
+
+  const error = [
+    stats.error,
+    pendingResult.error,
+    activeResult.error,
+    bankResult.error,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const pending = pendingResult.rows;
+  const active = activeResult.rows;
+  const bankRows = bankResult.rows;
+
+  // Keep agent rows separate from bank-request rows.
+  // Bank requests have applicant, while agent profiles have profiles.
+  const selectedAgents =
+    view === "pending" ? pending : active;
+
+  const tabs = [
+    {
+      key: "pending",
+      title: "Agents awaiting approval",
+      count: pending.length,
+      hint: "Review new agent applications",
+      color: "from-amber-100 to-orange-50",
+    },
+    {
+      key: "confirmed",
+      title: "Confirmed agents",
+      count: active.length,
+      hint: "Approved agents, ranked by subscribed referrals",
+      color: "from-emerald-100 to-teal-50",
+    },
+    {
+      key: "bank",
+      title: "Bank accounts awaiting approval",
+      count: bankRows.length,
+      hint: "Verify submitted payout account details",
+      color: "from-sky-100 to-blue-50",
+    },
+  ] as const;
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-bold text-text-primary">
-            Referral Management
-          </h1>
-          <p className="text-sm text-text-secondary">
-            Review agent applications, verify bank accounts, manage referrals,
-            commissions and payouts.
-          </p>
+    <main className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-7">
+      <header className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-100 via-lime-50 to-yellow-50 p-5 shadow-sm md:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="mb-2 inline-flex rounded-full bg-white/80 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-800">
+              Partner programme · Admin workspace
+            </p>
+
+            <h1 className="text-3xl font-extrabold tracking-tight text-emerald-950 md:text-4xl">
+              Referral Management
+            </h1>
+
+            <p className="mt-2 max-w-2xl text-base leading-7 text-emerald-900">
+              Manage agent applications, confirm payout accounts and process
+              agent commissions from one place.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/referrals/payouts"
+              className="rounded-xl border border-emerald-200 bg-white px-4 py-3 font-semibold text-emerald-900 shadow-sm"
+            >
+              Payout history
+            </Link>
+
+            <Link
+              href="/admin/referrals/settings"
+              className="rounded-xl border border-emerald-200 bg-white px-4 py-3 font-semibold text-emerald-900 shadow-sm"
+            >
+              Payout &amp; programme settings
+            </Link>
+          </div>
         </div>
+      </header>
 
-        <div className="flex flex-wrap gap-2 text-sm">
-          <Link
-            href="/admin/referrals/payouts"
-            className="rounded-lg border border-border px-3 py-2 bg-surface"
-          >
-            Payout history
-          </Link>
-
-          <Link
-            href="/admin/referrals/settings"
-            className="rounded-lg border border-border px-3 py-2 bg-surface"
-          >
-            Settings
-          </Link>
-        </div>
-      </div>
-
-      {(stats.error || profileResult.error || bankResult.error) && (
+      {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900 space-y-1"
+          className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900"
         >
-          <p className="font-bold">
-            Referral management could not load all database records.
-          </p>
-
-          {stats.error && <p>Summary: {stats.error}</p>}
-          {profileResult.error && (
-            <p>Agent/referrer list: {profileResult.error}</p>
-          )}
-          {bankResult.error && (
-            <p>Bank verification queue: {bankResult.error}</p>
-          )}
-
-          <p>
-            These errors are shown instead of displaying a misleading zero
-            count.
-          </p>
+          <b>Some referral records could not be loaded.</b>
+          <p className="mt-1">{error}</p>
         </div>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          { label: "Profiles", value: stats.profiles },
-          { label: "Pending agents", value: stats.pendingAgents },
-          { label: "Unpaid", value: formatNaira(stats.unpaidKobo) },
-          { label: "Paid out", value: formatNaira(stats.paidKobo) },
-        ].map((item) => (
-          <div
-            key={item.label}
-            className="rounded-xl border border-border bg-surface p-3"
+      <section
+        className="grid grid-cols-3 gap-2 md:gap-3"
+        aria-label="Agent management sections"
+      >
+        {tabs.map((tab) => (
+          <Link
+            key={tab.key}
+            href={`/admin/referrals?view=${tab.key}`}
+            className={`rounded-2xl border bg-gradient-to-br p-3 shadow-sm transition hover:-translate-y-0.5 md:p-4 ${tab.color} ${
+              view === tab.key
+                ? "border-emerald-500 ring-2 ring-emerald-300"
+                : "border-emerald-100"
+            }`}
           >
-            <p className="text-[11px] text-text-muted uppercase">
-              {item.label}
+            <p className="text-[11px] font-bold leading-tight text-slate-700 md:text-sm">
+              {tab.title}
             </p>
-            <p className="font-heading font-bold text-lg">{item.value}</p>
-          </div>
-        ))}
-      </div>
 
-      <section className="rounded-2xl border border-border bg-surface overflow-hidden">
-        <div className="p-4 border-b border-border">
-          <h2 className="font-heading text-lg font-bold">
-            Agent applications
-          </h2>
-          <p className="text-sm text-text-secondary">
-            Open an application to review the agent&apos;s details, approve or
-            reject it, and manage their commissions and payouts.
+            <p className="mt-1 text-2xl font-extrabold text-emerald-950 md:text-3xl">
+              {tab.count}
+            </p>
+
+            <p className="mt-1 hidden text-xs text-slate-600 sm:block">
+              {tab.hint}
+            </p>
+          </Link>
+        ))}
+      </section>
+
+      <section className="grid grid-cols-2 gap-2 md:max-w-xl">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+          <p className="text-xs font-semibold text-amber-900">
+            Unpaid agent commissions
+          </p>
+          <p className="text-xl font-extrabold text-amber-950">
+            {formatNaira(stats.unpaidKobo)}
           </p>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-page text-left text-text-muted">
-              <tr>
-                <th className="p-3">Applicant</th>
-                <th className="p-3">Status</th>
-                <th className="p-3">Email</th>
-                <th className="p-3">Applied</th>
-                <th className="p-3">Actions</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {agents.map((agent) => {
-                const user = agent.profiles as {
-                  full_name?: string;
-                  email?: string;
-                } | null;
-
-                return (
-                  <tr key={agent.id} className="border-t border-border">
-                    <td className="p-3 font-medium">
-                      {user?.full_name || "Name unavailable"}
-                    </td>
-
-                    <td className="p-3 capitalize">{agent.status}</td>
-
-                    <td className="p-3 text-xs">
-                      {user?.email || "—"}
-                    </td>
-
-                    <td className="p-3 text-xs">
-                      {agent.created_at
-                        ? new Date(agent.created_at).toLocaleDateString(
-                            "en-NG"
-                          )
-                        : "—"}
-                    </td>
-
-                    <td className="p-3 min-w-[190px] space-y-2">
-                      <Link
-                        href={`/admin/referrals/${agent.user_id}`}
-                        className="inline-flex rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white"
-                      >
-                        View application
-                      </Link>
-
-                      <AgentStatusButtons userId={String(agent.user_id)} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-
-          {agents.length === 0 && !profileResult.error && (
-            <p className="p-5 text-sm text-text-muted">
-              No agent applications were found.
-            </p>
-          )}
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+          <p className="text-xs font-semibold text-emerald-900">
+            Commissions paid
+          </p>
+          <p className="text-xl font-extrabold text-emerald-950">
+            {formatNaira(stats.paidKobo)}
+          </p>
         </div>
       </section>
 
-      <section className="rounded-2xl border border-border bg-surface overflow-hidden">
-        <div className="p-4 border-b border-border">
-          <h2 className="font-heading text-lg font-bold">
-            Bank account verification
+      <section className="overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-sm">
+        <div className="border-b border-emerald-100 bg-gradient-to-r from-emerald-50 to-yellow-50 p-4 md:p-5">
+          <h2 className="text-xl font-extrabold text-emerald-950">
+            {tabs.find((tab) => tab.key === view)?.title}
           </h2>
-          <p className="text-sm text-text-secondary">
-            Review bank details submitted by agents. Approved details become
-            eligible for payouts.
+
+          <p className="mt-1 text-sm text-slate-600">
+            {view === "pending"
+              ? "Only agent applications waiting for your decision appear here."
+              : view === "confirmed"
+                ? "Approved agents are ranked by their outstanding subscribed-student commissions. Registered and subscribed student counts are shown separately."
+                : "Only submitted bank details waiting for your verification appear here."}
           </p>
         </div>
 
-        {bankResult.requests.length ? (
-          <div className="divide-y divide-border">
-            {bankResult.requests.map((request) => {
-              const applicant = request.applicant as {
-                full_name?: string;
-                email?: string;
-              } | null;
+        {view === "bank" ? (
+          <div className="divide-y divide-emerald-100">
+            {bankRows.map((request) => (
+              <article
+                key={request.id}
+                className="space-y-3 p-4 md:p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-bold text-slate-900">
+                      {request.applicant?.full_name ||
+                        "Agent name unavailable"}
+                    </h3>
 
-              return (
-                <div key={request.id} className="p-4 space-y-2">
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <div>
-                      <p className="font-semibold">
-                        {applicant?.full_name || "Agent"}
-                        <span className="font-normal text-text-muted">
-                          {" "}
-                          · {applicant?.email || request.user_id}
-                        </span>
-                      </p>
-
-                      <p className="text-xs text-text-muted">
-                        Submitted{" "}
-                        {new Date(request.created_at).toLocaleString("en-NG")}
-                      </p>
-                    </div>
-
-                    <Link
-                      href={`/admin/referrals/${request.user_id}`}
-                      className="text-sm text-primary underline"
-                    >
-                      View agent account
-                    </Link>
-                  </div>
-
-                  <div className="grid gap-1 text-sm sm:grid-cols-3">
-                    <p>
-                      <span className="text-text-muted">Bank:</span>{" "}
-                      {request.proposed_bank_name}
+                    <p className="text-sm text-slate-600">
+                      {request.applicant?.email || request.user_id}
                     </p>
 
-                    <p>
-                      <span className="text-text-muted">Account:</span>{" "}
+                    <p className="text-xs text-slate-500">
+                      Submitted{" "}
+                      {new Date(request.created_at).toLocaleString("en-NG")}
+                    </p>
+                  </div>
+
+                  <Link
+                    href={`/admin/referrals/${request.user_id}`}
+                    className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white"
+                  >
+                    View agent
+                  </Link>
+                </div>
+
+                <div className="grid gap-2 rounded-xl bg-slate-50 p-3 text-sm sm:grid-cols-3">
+                  <p>
+                    <span className="block text-xs text-slate-500">
+                      Bank
+                    </span>
+                    <b>{request.proposed_bank_name}</b>
+                  </p>
+
+                  <p>
+                    <span className="block text-xs text-slate-500">
+                      Account number
+                    </span>
+                    <b className="font-mono">
                       {request.proposed_account_number}
-                    </p>
+                    </b>
+                  </p>
 
-                    <p>
-                      <span className="text-text-muted">Account name:</span>{" "}
-                      {request.proposed_account_name}
-                    </p>
-                  </div>
+                  <p>
+                    <span className="block text-xs text-slate-500">
+                      Account name
+                    </span>
+                    <b>{request.proposed_account_name}</b>
+                  </p>
+                </div>
 
-                  {request.reason && (
-                    <p className="text-xs text-text-secondary">
-                      Note: {request.reason}
-                    </p>
+                <BankChangeReview
+                  requestId={request.id}
+                  status={request.status}
+                />
+              </article>
+            ))}
+
+            {bankRows.length === 0 && (
+              <p className="p-6 text-center text-sm text-slate-500">
+                No agent bank accounts are awaiting approval.
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+                <tr>
+                  <th className="p-3">Agent</th>
+                  <th className="p-3">Agent ID / Code</th>
+
+                  {view === "confirmed" && (
+                    <>
+                      <th className="p-3">Registered</th>
+                      <th className="p-3">Subscribed</th>
+                      <th className="p-3">Awaiting payout</th>
+                    </>
                   )}
 
-                  <BankChangeReview
-                    requestId={request.id}
-                    status={request.status}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        ) : !bankResult.error ? (
-          <p className="p-5 text-sm text-text-muted">
-            No bank accounts are waiting for verification.
-          </p>
-        ) : null}
-      </section>
+                  <th className="p-3">Action</th>
+                </tr>
+              </thead>
 
-      <section className="rounded-2xl border border-border bg-surface overflow-hidden">
-        <div className="p-4 border-b border-border">
-          <h2 className="font-heading text-lg font-bold">
-            All referral profiles
-          </h2>
-          <p className="text-sm text-text-secondary">
-            Student referrers and agents, including their current referral
-            status.
-          </p>
-        </div>
+              <tbody className="divide-y divide-emerald-100">
+                {selectedAgents.map((agent) => (
+                  <tr key={agent.user_id}>
+                    <td className="p-3">
+                      <b className="block text-slate-900">
+                        {agent.profiles?.full_name || "Name unavailable"}
+                      </b>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-page text-left text-text-muted">
-              <tr>
-                <th className="p-3">Name</th>
-                <th className="p-3">Type</th>
-                <th className="p-3">Status</th>
-                <th className="p-3">Code</th>
-                <th className="p-3">Email</th>
-                <th className="p-3">Account</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {profiles.map((profile) => {
-                const user = profile.profiles as {
-                  full_name?: string;
-                  email?: string;
-                } | null;
-
-                return (
-                  <tr key={profile.id} className="border-t border-border">
-                    <td className="p-3 font-medium">
-                      {user?.full_name || "—"}
-                    </td>
-
-                    <td className="p-3 capitalize">
-                      {profile.account_type}
-                    </td>
-
-                    <td className="p-3 capitalize">{profile.status}</td>
-
-                    <td className="p-3 font-mono text-xs">
-                      {profile.status === "active"
-                        ? profile.referral_code
-                        : "Hidden until approval"}
-                    </td>
-
-                    <td className="p-3 text-xs">
-                      {user?.email || "—"}
+                      <span className="text-xs text-slate-500">
+                        {agent.profiles?.email || "Email unavailable"}
+                      </span>
                     </td>
 
                     <td className="p-3">
-                      <Link
-                        href={`/admin/referrals/${profile.user_id}`}
-                        className="inline-flex rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white"
-                      >
-                        View &amp; manage
-                      </Link>
+                      <span className="block font-mono text-xs">
+                        {agent.user_id.slice(0, 8).toUpperCase()}
+                      </span>
+
+                      <span className="text-xs text-slate-500">
+                        {view === "confirmed"
+                          ? agent.referral_code
+                          : "Application ID"}
+                      </span>
+                    </td>
+
+                    {view === "confirmed" && (
+                      <>
+                        <td className="p-3 tabular-nums">
+                          {agent.registered_count}
+                        </td>
+
+                        <td className="p-3">
+                          <span className="inline-flex rounded-full bg-emerald-100 px-3 py-1 font-bold text-emerald-900">
+                            {agent.subscribed_count}
+                          </span>
+                        </td>
+
+                        <td className="p-3">
+                          <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 font-bold text-amber-950">
+                            {agent.awaiting_payout_count}
+                          </span>
+                        </td>
+                      </>
+                    )}
+
+                    <td className="p-3">
+                      <div className="flex min-w-[145px] flex-col items-start gap-2">
+                        <Link
+                          href={`/admin/referrals/${agent.user_id}`}
+                          className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white"
+                        >
+                          View
+                        </Link>
+
+                        {view === "pending" && (
+                          <AgentStatusButtons userId={agent.user_id} />
+                        )}
+                      </div>
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
 
-          {profiles.length === 0 && !profileResult.error && (
-            <p className="p-5 text-sm text-text-muted">
-              No referral profiles have been created yet.
-            </p>
-          )}
-        </div>
+            {selectedAgents.length === 0 && (
+              <p className="p-6 text-center text-sm text-slate-500">
+                {view === "pending"
+                  ? "There are no agent applications awaiting approval."
+                  : "No confirmed agents yet. Approved agents will appear here."}
+              </p>
+            )}
+          </div>
+        )}
       </section>
-    </div>
+    </main>
   );
 }

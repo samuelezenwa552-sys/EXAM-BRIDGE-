@@ -1,128 +1,416 @@
+
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-async function getDatabase() {
+function client() {
   try {
     return createAdminClient();
   } catch {
-    return createClient();
+    return null;
   }
 }
 
-export async function listReferralProfiles(filter?: {
-  accountType?: string;
-  status?: string;
-}) {
-  const db = await getDatabase();
-  let query = db.from("referral_profiles").select("*")
-    .order("created_at", { ascending: false }).limit(200);
-  if (filter?.accountType) query = query.eq("account_type", filter.accountType);
-  if (filter?.status) query = query.eq("status", filter.status);
+type AgentProfileRow = {
+  user_id: string;
+  account_type: string;
+  status: string;
+  referral_code: string;
+  created_at: string;
+  profiles: {
+    id: string;
+    full_name: string | null;
+    email: string | null;
+    phone: string | null;
+    role: string | null;
+    created_at: string | null;
+  } | null;
+  registered_count: number;
+  subscribed_count: number;
+  awaiting_payout_count: number;
+};
 
-  const { data, error } = await query;
-  if (error) return { profiles: [], error: error.message };
+type BankApplicant = {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+} | null;
+
+type PendingBankRequest = {
+  id: string;
+  user_id: string;
+  proposed_bank_name: string;
+  proposed_account_number: string;
+  proposed_account_name: string;
+  reason: string | null;
+  status: string;
+  created_at: string;
+  applicant: BankApplicant;
+};
+
+export async function listAgentProfiles(
+  status?: "pending" | "active"
+): Promise<{
+  rows: AgentProfileRow[];
+  error: string | null;
+}> {
+  const db = client() || (await createClient());
+
+  let query = db
+    .from("referral_profiles")
+    .select(
+      "*, profiles:user_id(id, full_name, email, phone, role, created_at)"
+    )
+    .eq("account_type", "agent");
+
+  if (status) {
+    query = query.eq("status", status);
+  }
+
+  const { data, error } = await query
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  if (error) {
+    return { rows: [], error: error.message };
+  }
+
   const rows = data || [];
-  if (!rows.length) return { profiles: [], error: null };
 
-  const userIds = [...new Set(rows.map((row) => row.user_id).filter(Boolean))];
-  const { data: users, error: usersError } = await db.from("profiles")
-    .select("id, full_name, email, phone, role, created_at")
-    .in("id", userIds);
-  if (usersError) return { profiles: [], error: `Referral profiles loaded, but user details could not be loaded: ${usersError.message}` };
+  if (!rows.length) {
+    return { rows: [], error: null };
+  }
 
-  const userMap = new Map((users || []).map((user) => [user.id, user]));
+  const ids = rows.map((row) => row.user_id);
+
+  const [
+    { data: referrals, error: referralError },
+    { data: commissions, error: commissionError },
+  ] = await Promise.all([
+    db
+      .from("referrals")
+      .select("referrer_user_id, referred_user_id, status")
+      .in("referrer_user_id", ids),
+
+    db
+      .from("referral_commissions")
+      .select("referrer_user_id, referred_user_id, status")
+      .in("referrer_user_id", ids),
+  ]);
+
+  if (referralError) {
+    return {
+      rows: [],
+      error: `Agent registration counts failed: ${referralError.message}`,
+    };
+  }
+
+  if (commissionError) {
+    return {
+      rows: [],
+      error: `Agent subscription counts failed: ${commissionError.message}`,
+    };
+  }
+
+  const referralCounts = new Map<string, number>();
+  const subscribedCounts = new Map<string, number>();
+  const awaitingPayoutCounts = new Map<string, number>();
+
+  for (const row of referrals || []) {
+    const id = String(row.referrer_user_id);
+
+    referralCounts.set(
+      id,
+      (referralCounts.get(id) || 0) + 1
+    );
+
+    if (row.status === "subscribed") {
+      subscribedCounts.set(
+        id,
+        (subscribedCounts.get(id) || 0) + 1
+      );
+    }
+  }
+
+  for (const commission of commissions || []) {
+    if (
+      commission.status === "unpaid" ||
+      commission.status === "pending" ||
+      commission.status === "processing"
+    ) {
+      const id = String(commission.referrer_user_id);
+
+      awaitingPayoutCounts.set(
+        id,
+        (awaitingPayoutCounts.get(id) || 0) + 1
+      );
+    }
+  }
+
+  const enriched: AgentProfileRow[] = rows.map((row) => ({
+    ...row,
+    registered_count:
+      referralCounts.get(String(row.user_id)) || 0,
+    subscribed_count:
+      subscribedCounts.get(String(row.user_id)) || 0,
+    awaiting_payout_count:
+      awaitingPayoutCounts.get(String(row.user_id)) || 0,
+  }));
+
+  if (status === "active") {
+    enriched.sort(
+      (a, b) =>
+        b.subscribed_count - a.subscribed_count ||
+        b.awaiting_payout_count - a.awaiting_payout_count ||
+        b.registered_count - a.registered_count ||
+        String(a.created_at).localeCompare(String(b.created_at))
+    );
+  }
+
   return {
-    profiles: rows.map((row) => ({ ...row, profiles: userMap.get(row.user_id) || null })),
+    rows: enriched,
     error: null,
   };
 }
 
-export async function listPendingAgentBankRequests() {
-  const db = await getDatabase();
-  const { data, error } = await db.from("referral_bank_change_requests")
-    .select("id,user_id,proposed_bank_name,proposed_account_number,proposed_account_name,reason,status,created_at")
-    .eq("status", "pending").order("created_at", { ascending: true }).limit(200);
-  if (error) return { requests: [], error: error.message };
+export async function listPendingAgentBankRequests(): Promise<{
+  rows: PendingBankRequest[];
+  error: string | null;
+}> {
+  const db = client() || (await createClient());
+
+  const { data, error } = await db
+    .from("referral_bank_change_requests")
+    .select(
+      "id, user_id, proposed_bank_name, proposed_account_number, proposed_account_name, reason, status, created_at"
+    )
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .limit(300);
+
+  if (error) {
+    return {
+      rows: [],
+      error: error.message,
+    };
+  }
+
   const rows = data || [];
-  if (!rows.length) return { requests: [], error: null };
-  const ids = [...new Set(rows.map((row) => row.user_id).filter(Boolean))];
-  const { data: users, error: usersError } = await db.from("profiles")
-    .select("id,full_name,email,phone").in("id", ids);
-  if (usersError) return { requests: [], error: `Bank requests loaded, but applicant details could not be loaded: ${usersError.message}` };
-  const userMap = new Map((users || []).map((user) => [user.id, user]));
-  return { requests: rows.map((row) => ({ ...row, applicant: userMap.get(row.user_id) || null })), error: null };
+
+  if (!rows.length) {
+    return {
+      rows: [],
+      error: null,
+    };
+  }
+
+  const ids = [...new Set(rows.map((row) => String(row.user_id)))];
+
+  const {
+    data: profiles,
+    error: profileError,
+  } = await db
+    .from("profiles")
+    .select("id, full_name, email")
+    .in("id", ids);
+
+  if (profileError) {
+    return {
+      rows: [],
+      error: `Bank requests loaded, but applicant details failed: ${profileError.message}`,
+    };
+  }
+
+  const profileMap = new Map<string, BankApplicant>(
+    (profiles || []).map((profile) => [
+      String(profile.id),
+      {
+        id: String(profile.id),
+        full_name: profile.full_name,
+        email: profile.email,
+      },
+    ])
+  );
+
+  const enrichedRows: PendingBankRequest[] = rows.map((row) => ({
+    id: String(row.id),
+    user_id: String(row.user_id),
+    proposed_bank_name: String(row.proposed_bank_name || ""),
+    proposed_account_number: String(row.proposed_account_number || ""),
+    proposed_account_name: String(row.proposed_account_name || ""),
+    reason: row.reason ? String(row.reason) : null,
+    status: String(row.status),
+    created_at: String(row.created_at),
+    applicant: profileMap.get(String(row.user_id)) || null,
+  }));
+
+  return {
+    rows: enrichedRows,
+    error: null,
+  };
 }
 
 export async function getReferrerAdminDetail(userId: string) {
-  const db = await getDatabase();
-  const { data: rawProfile } = await db.from("referral_profiles").select("*")
-    .eq("user_id", userId).maybeSingle();
-  let profile = rawProfile;
-  if (rawProfile) {
-    const { data: user } = await db.from("profiles")
-      .select("id,full_name,email,phone,role,created_at").eq("id", userId).maybeSingle();
-    profile = { ...rawProfile, profiles: user || null };
-  }
-  const { data: commissions } = await db.from("referral_commissions").select("*")
-    .eq("referrer_user_id", userId).order("created_at", { ascending: false });
-  const { data: referrals } = await db.from("referrals").select("*")
-    .eq("referrer_user_id", userId).order("created_at", { ascending: false });
-  const { data: payouts } = await db.from("referral_payouts").select("*")
-    .eq("recipient_user_id", userId).order("created_at", { ascending: false });
-  const referredIds = Array.from(new Set((commissions || []).map((c) => c.referred_user_id).filter(Boolean)));
-  const { data: referredProfiles } = referredIds.length
-    ? await db.from("profiles").select("id,full_name,email").in("id", referredIds)
+  const db = client() || (await createClient());
+
+  const [
+    { data: profile },
+    { data: commissions },
+    { data: referrals },
+    { data: payouts },
+  ] = await Promise.all([
+    db
+      .from("referral_profiles")
+      .select(
+        "*, profiles:user_id(id, full_name, email, phone, role, created_at)"
+      )
+      .eq("user_id", userId)
+      .eq("account_type", "agent")
+      .maybeSingle(),
+
+    db
+      .from("referral_commissions")
+      .select("*")
+      .eq("referrer_user_id", userId)
+      .order("created_at", { ascending: false }),
+
+    db
+      .from("referrals")
+      .select("*")
+      .eq("referrer_user_id", userId)
+      .order("created_at", { ascending: false }),
+
+    db
+      .from("referral_payouts")
+      .select("*")
+      .eq("recipient_user_id", userId)
+      .order("created_at", { ascending: false }),
+  ]);
+
+  const referredIds = [
+    ...new Set(
+      [
+        ...(commissions || []).map((commission) => commission.referred_user_id),
+        ...(referrals || []).map((referral) => referral.referred_user_id),
+      ].filter(Boolean)
+    ),
+  ];
+
+  const { data: students } = referredIds.length
+    ? await db
+        .from("profiles")
+        .select("id, full_name, email")
+        .in("id", referredIds)
     : { data: [] };
-  const referredMap = new Map((referredProfiles || []).map((row) => [row.id, row]));
-  const commissionsWithStudents = (commissions || []).map((commission) => ({
-    ...commission, referred_student: referredMap.get(commission.referred_user_id) || null,
+
+  const studentMap = new Map(
+    (students || []).map((student) => [student.id, student])
+  );
+
+  const commissionsWithStudents = (commissions || []).map(
+    (commission) => ({
+      ...commission,
+      referred_student:
+        studentMap.get(commission.referred_user_id) || null,
+    })
+  );
+
+  const referralsWithStudents = (referrals || []).map((referral) => ({
+    ...referral,
+    referred_student:
+      studentMap.get(referral.referred_user_id) || null,
   }));
+
   return {
     profile,
     commissions: commissionsWithStudents,
-    referrals: referrals || [],
+    referrals: referralsWithStudents,
     payouts: payouts || [],
-    unpaid: commissionsWithStudents.filter((c) => c.status === "unpaid"),
+    unpaid: commissionsWithStudents.filter(
+      (commission) => commission.status === "unpaid"
+    ),
   };
 }
 
 export async function listPayouts() {
-  const db = await getDatabase();
-  const { data } = await db.from("referral_payouts").select("*")
-    .order("created_at", { ascending: false }).limit(100);
-  const rows = data || [];
-  const ids = [...new Set(rows.map((row) => row.recipient_user_id).filter(Boolean))];
-  const { data: users } = ids.length
-    ? await db.from("profiles").select("id,full_name,email").in("id", ids)
-    : { data: [] };
-  const userMap = new Map((users || []).map((user) => [user.id, user]));
-  return rows.map((row) => ({ ...row, profiles: userMap.get(row.recipient_user_id) || null }));
+  const db = client() || (await createClient());
+
+  const { data } = await db
+    .from("referral_payouts")
+    .select("*, profiles:recipient_user_id(full_name, email)")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  return data || [];
 }
 
 export async function referralAdminStats() {
-  const db = await getDatabase();
-  const [profiles, commissions, payouts, pendingAgents] = await Promise.all([
-    db.from("referral_profiles").select("id", { count: "exact", head: true }),
-    db.from("referral_commissions").select("amount_kobo,status"),
-    db.from("referral_payouts").select("amount_kobo,status"),
-    db.from("referral_profiles").select("id", { count: "exact", head: true })
-      .eq("account_type", "agent").eq("status", "pending"),
+  const db = client() || (await createClient());
+
+  const [
+    agents,
+    pendingAgents,
+    bankRequests,
+    commissions,
+    payouts,
+  ] = await Promise.all([
+    db
+      .from("referral_profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("account_type", "agent"),
+
+    db
+      .from("referral_profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("account_type", "agent")
+      .eq("status", "pending"),
+
+    db
+      .from("referral_bank_change_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending"),
+
+    db
+      .from("referral_commissions")
+      .select("amount_kobo, status"),
+
+    db
+      .from("referral_payouts")
+      .select("amount_kobo, status"),
   ]);
-  const firstError = profiles.error || commissions.error || payouts.error || pendingAgents.error;
-  if (firstError) return {
-    profiles: 0, pendingAgents: 0, unpaidKobo: 0, paidKobo: 0,
-    commissions: 0, payouts: 0, error: firstError.message,
-  };
+
+  const errors = [
+    agents.error,
+    pendingAgents.error,
+    bankRequests.error,
+    commissions.error,
+    payouts.error,
+  ]
+    .filter(Boolean)
+    .map((item) => item!.message);
+
   const allCommissions = commissions.data || [];
+
   return {
-    profiles: profiles.count || 0,
+    agents: agents.count || 0,
     pendingAgents: pendingAgents.count || 0,
-    unpaidKobo: allCommissions.filter((c) => c.status === "unpaid")
-      .reduce((sum, c) => sum + Number(c.amount_kobo || 0), 0),
-    paidKobo: allCommissions.filter((c) => c.status === "paid")
-      .reduce((sum, c) => sum + Number(c.amount_kobo || 0), 0),
-    commissions: allCommissions.length,
+    bankRequests: bankRequests.count || 0,
+
+    unpaidKobo: allCommissions
+      .filter((item) => item.status === "unpaid")
+      .reduce(
+        (total, item) => total + Number(item.amount_kobo),
+        0
+      ),
+
+    paidKobo: allCommissions
+      .filter((item) => item.status === "paid")
+      .reduce(
+        (total, item) => total + Number(item.amount_kobo),
+        0
+      ),
+
     payouts: (payouts.data || []).length,
-    error: null,
+
+    error: errors.length ? errors.join(" · ") : null,
   };
 }

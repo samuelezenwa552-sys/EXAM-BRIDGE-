@@ -17,15 +17,14 @@ export default async function AgentDashboardPage() {
       </div>
     );
   }
-  const pending = data.profile.status === "pending";
   const rejected = data.profile.status === "rejected";
   const suspended = data.profile.status === "suspended";
   return (
     <div>
       {(rejected || suspended) && (
         <div className="mx-4 mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          {rejected && "Your agent application was rejected. Contact the administrator if you need clarification."}
-          {suspended && "Your agent account is suspended. Referral activity and withdrawals are unavailable while it is suspended."}
+          {rejected && "Your agent application was rejected."}
+          {suspended && "Your agent account is suspended."}
         </div>
       )}
       <ReferralDashboardClient data={data} />

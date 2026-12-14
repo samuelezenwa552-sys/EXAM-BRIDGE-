@@ -24,9 +24,9 @@ export default async function AdminNotificationsPage() {
   const groups = [
     { key: "student_registered", label: "New student registrations", href: "/admin/users" },
     { key: "subscription_payment_submitted", label: "Subscription payments awaiting approval", href: "/admin/payments" },
-    { key: "agent_bank_account_submitted", label: "Agent bank accounts to verify", href: "/admin/referrals" },
+    { key: "agent_bank_account_submitted", label: "Agent bank accounts to verify", href: "/admin/referrals?view=bank" },
     { key: "agent_withdrawal_requested", label: "Agent withdrawal requests", href: "/admin/referrals/payouts" },
-    { key: "agent_application_submitted", label: "New agent applications", href: "/admin/referrals" },
+    { key: "agent_application_submitted", label: "New agent applications", href: "/admin/referrals?view=pending" },
   ];
   const counts = new Map<string, number>();
   for (const item of inbox) if (!item.read) counts.set(item.event_key || "other", (counts.get(item.event_key || "other") || 0) + 1);

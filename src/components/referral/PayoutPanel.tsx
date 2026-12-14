@@ -17,6 +17,7 @@ type Unpaid = {
   referred_user_id: string;
   created_at: string;
   referred_student_name?: string;
+  referred_student_email?: string;
 };
 
 export default function PayoutPanel({
@@ -51,26 +52,20 @@ export default function PayoutPanel({
 
   return (
     <div className="rounded-xl border border-primary/30 bg-primary-light/30 p-4 space-y-4">
-      <h2 className="font-heading font-bold text-primary">Make payout</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-heading font-bold text-primary">Process agent payout</h2>{unpaid.length > 0 && <button type="button" className="text-xs font-semibold text-primary underline" onClick={() => setSelected(selected.length === unpaid.length ? [] : unpaid.map((u) => u.id))}>{selected.length === unpaid.length ? "Clear selection" : "Select all eligible students"}</button>}</div>
       {unpaid.length === 0 ? (
         <p className="text-sm text-text-muted">No unpaid commissions.</p>
       ) : (
         <>
-          <ul className="space-y-2 max-h-48 overflow-auto">
+          <div className="max-h-72 space-y-2 overflow-auto">
             {unpaid.map((u) => (
-              <li key={u.id} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={selected.includes(u.id)}
-                  onChange={() => toggle(u.id)}
-                />
-                <span className="flex-1 truncate text-text-secondary">
-                  {u.referred_student_name || `Student ${u.referred_user_id.slice(0, 8)}`}
-                </span>
-                <span className="font-medium">{formatNaira(u.amount_kobo)}</span>
-              </li>
+              <label key={u.id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-white p-3 text-sm">
+                <input className="mt-1 h-4 w-4" type="checkbox" checked={selected.includes(u.id)} onChange={() => toggle(u.id)} />
+                <span className="min-w-0 flex-1"><b className="block">{u.referred_student_name || "Referred student"}</b><span className="block break-all text-xs text-text-muted">{u.referred_student_email || "Email unavailable"}</span><span className="block font-mono text-[10px] text-text-muted">ID: {u.referred_user_id}</span></span>
+                <span className="shrink-0 font-bold">{formatNaira(u.amount_kobo)}</span>
+              </label>
             ))}
-          </ul>
+          </div>
           <p className="text-sm font-semibold">
             Selected: {selected.length} · {formatNaira(total)}
           </p>
@@ -88,7 +83,7 @@ export default function PayoutPanel({
                   else if ("payout" in r && r.payout) {
                     setPayoutId(r.payout.id);
                     setReference(r.payout.reference);
-                    setMsg("Payout prepared. Transfer funds, then upload receipt.");
+                    setMsg("Payout is now pending. Transfer funds, then upload the receipt to confirm payment.");
                   }
                 })
               }
@@ -161,7 +156,7 @@ export default function PayoutPanel({
                     })
                   }
                 >
-                  Complete payment
+                  Confirm payment and receipt
                 </Button>
                 <Button
                   type="button"

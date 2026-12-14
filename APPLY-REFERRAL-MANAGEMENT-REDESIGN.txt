@@ -1,0 +1,25 @@
+EXAMBRIDGE REFERRAL MANAGEMENT REDESIGN
+
+This is an overlay update for the current ExamBridge source.
+
+WHAT CHANGED
+- Referral Management now manages agent accounts only; student referrer profiles are excluded.
+- Exactly three admin work queues: agents awaiting approval, confirmed agents, and agent bank accounts awaiting approval.
+- Pending and confirmed agents are shown in compact mobile-friendly tables with a View action.
+- Confirmed agents are ranked by commissions still unpaid or processing; completing payouts moves them down the queue. Lifetime registered and subscribed counts are shown separately.
+- Agent detail shows identity, referral code only after approval, verified bank details with copy buttons, referred student name/email/ID, commission status, and payout processing.
+- Payout selection includes select-all and individual student selection. Existing prepare/reserve, receipt upload, transaction reference and completion workflow is retained.
+- Bank submissions are queued for admin review; the admin notification helper now reports/logs delivery failures and bank form displays a warning if the request saved but the admin alert failed.
+- Admin notification groups link directly to pending-agent or bank-verification queues.
+- Removed the duplicate pending-approval notice on the agent dashboard and hid referral code in the agent account page until approval.
+
+INSTALL
+1. Back up the current project.
+2. Extract this ZIP into the existing exam-bridge folder, preserving folders, and replace matching files.
+3. Run: npm run build
+4. Do not run a new SQL migration for this UI/action update. It uses the existing referral_profiles, referrals, referral_commissions and referral_bank_change_requests tables.
+5. If the build passes, commit and push to main. Vercel deploys from the GitHub push.
+
+IMPORTANT
+- The admin notification insert is best-effort and errors are logged. If the bank request is saved but notification delivery fails, the agent form displays a warning rather than claiming the admin was notified.
+- Existing commission payout receipt storage and agent receipt viewing are retained.

@@ -13,7 +13,7 @@ export default function BankChangeForm() {
       accountName: String(data.get("name") || ""),
       accountNumber: String(data.get("number") || ""),
     });
-    setMsg(result.error || (result.success ? "Bank account submitted. It will remain pending until the admin verifies and approves it." : "Unable to submit request."));
+    setMsg(result.error || (result.success ? (result.notificationWarning || "Bank account submitted. It will remain pending until the admin verifies and approves it.") : "Unable to submit request."));
     setBusy(false); if (result.success) form.reset();
   }
   return <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-2">
