@@ -12,7 +12,6 @@ const nav = [
   { href: "/agent/earnings", label: "My Earnings" },
   { href: "/agent/withdrawals", label: "Withdrawals" },
   { href: "/agent/receipts", label: "Payments & Receipts" },
-  { href: "/agent/certification", label: "Certification" },
   { href: "/agent/notifications", label: "Notifications" },
   { href: "/agent/account", label: "Account Details" },
 ];

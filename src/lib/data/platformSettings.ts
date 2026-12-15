@@ -1,3 +1,4 @@
+import { unstable_noStore as noStore } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
 export type PaymentMode = "manual" | "flutterwave";
@@ -31,6 +32,7 @@ const defaults: PlatformSettings = {
 };
 
 async function readSettings(): Promise<Record<string, string>> {
+  noStore();
   const map: Record<string, string> = {};
   try {
     const supabase = await createClient();
@@ -50,7 +52,7 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   const mode = (map.payment_mode || "manual").trim().toLowerCase();
   return {
     subscription_price: map.subscription_price || defaults.subscription_price,
-    renewal_subscription_price: map.renewal_subscription_price || map.subscription_price || defaults.renewal_subscription_price,
+    renewal_subscription_price: map.renewal_subscription_price || defaults.renewal_subscription_price,
     bank_name: map.bank_name || defaults.bank_name,
     account_name: map.account_name || defaults.account_name,
     account_number: map.account_number || defaults.account_number,

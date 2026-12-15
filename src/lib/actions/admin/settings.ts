@@ -57,7 +57,9 @@ export async function saveSettings(formData: FormData): Promise<SaveSettingsResu
   revalidatePath("/admin/profile");
   revalidatePath("/admin/settings");
   revalidatePath("/subscribe");
+  revalidatePath("/register");
   revalidatePath("/");
+  revalidatePath("/admin/profile");
   revalidatePath("/dashboard");
   return { success: true };
 }

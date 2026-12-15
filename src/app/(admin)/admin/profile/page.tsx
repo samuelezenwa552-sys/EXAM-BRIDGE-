@@ -58,9 +58,7 @@ export default async function AdminProfilePage() {
           settings={{
             subscription_price: settings.subscription_price || "5000",
             renewal_subscription_price:
-              settings.renewal_subscription_price ||
-              settings.subscription_price ||
-              "5000",
+              settings.renewal_subscription_price || "5000",
             bank_name: settings.bank_name || "",
             account_name: settings.account_name || "",
             account_number: settings.account_number || "",

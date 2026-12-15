@@ -34,7 +34,7 @@ export async function getSettings(): Promise<AppSettings> {
     });
     return {
       subscription_price: map.subscription_price || defaults.subscription_price,
-      renewal_subscription_price: map.renewal_subscription_price || map.subscription_price || defaults.renewal_subscription_price,
+      renewal_subscription_price: map.renewal_subscription_price || defaults.renewal_subscription_price,
       bank_name: map.bank_name || defaults.bank_name,
       account_name: map.account_name || defaults.account_name,
       account_number: map.account_number || defaults.account_number,

@@ -31,6 +31,7 @@ export default function ConfirmDialog({
       title={title}
       size="sm"
       fullScreenOnMobile={false}
+      centerOnMobile
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={loading}>

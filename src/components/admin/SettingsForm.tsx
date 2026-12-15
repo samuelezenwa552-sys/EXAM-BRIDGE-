@@ -180,7 +180,7 @@ export default function SettingsForm({
       <Input
         label="Subsequent subscription price (₦)"
         type="number"
-        value={v.renewal_subscription_price || v.subscription_price}
+        value={v.renewal_subscription_price}
         onChange={(e) => set("renewal_subscription_price")(e.target.value)}
         helperText="Charged after a student has had an earlier approved subscription. Agent commission on renewals remains OFF unless enabled separately in Referral Settings."
       />

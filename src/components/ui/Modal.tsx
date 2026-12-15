@@ -12,6 +12,7 @@ interface ModalProps {
   footer?: React.ReactNode;
   size?: "sm" | "md" | "lg";
   fullScreenOnMobile?: boolean;
+  centerOnMobile?: boolean;
 }
 
 export default function Modal({
@@ -22,6 +23,7 @@ export default function Modal({
   footer,
   size = "md",
   fullScreenOnMobile = true,
+  centerOnMobile = false,
 }: ModalProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
 
@@ -52,7 +54,7 @@ export default function Modal({
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-text-primary/40 p-0 sm:p-4"
+      className={cn("fixed inset-0 z-50 flex justify-center bg-text-primary/40 p-4", centerOnMobile ? "items-center" : "items-end sm:items-center")}
       onClick={(e) => {
         if (e.target === overlayRef.current) onClose();
       }}
