@@ -2,6 +2,7 @@ import BackNavigation from "@/components/shared/BackNavigation";
 import RealtimeRefresh from "@/components/shared/RealtimeRefresh";
 import { redirect } from "next/navigation";
 import AgentProfileMenu from "@/components/referral/AgentProfileMenu";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import AgentSidebar from "@/components/referral/AgentSidebar";
 import LiveNotificationBell from "@/components/shared/LiveNotificationBell";
@@ -36,8 +37,16 @@ export default async function AgentLayout({ children }: { children: React.ReactN
           <div className="order-2 min-w-0 flex-1">
             <p className="sr-only">Agent workspace</p>
           </div>
-          <div className="order-3"><LiveNotificationBell href="/agent/notifications" initialCount={unreadCount} label="Agent notifications" /></div>
-          <AgentProfileMenu initials={initials} />
+          <div className="order-3">
+            <Link
+              href="/agent/account#bank-details"
+              className="mr-1 inline-flex min-h-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 transition hover:bg-emerald-100 sm:mr-2 sm:px-4 sm:text-sm"
+            >
+              Account Update
+            </Link>
+          </div>
+          <div className="order-4"><LiveNotificationBell href="/agent/notifications" initialCount={unreadCount} label="Agent notifications" /></div>
+          <div className="order-5"><AgentProfileMenu initials={initials} /></div>
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-7xl gap-5 px-3 py-4 sm:px-5">

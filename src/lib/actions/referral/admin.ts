@@ -507,6 +507,8 @@ export async function reviewBankChangeRequest(
     user_id: req.user_id,
   });
   revalidatePath("/admin/referrals");
+  revalidatePath("/admin/referrals/settings");
   revalidatePath("/agent/dashboard");
+  revalidatePath("/agent/account");
   return { success: true as const };
 }
