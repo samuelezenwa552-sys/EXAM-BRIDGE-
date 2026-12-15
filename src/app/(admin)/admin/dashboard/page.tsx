@@ -44,6 +44,48 @@ export default async function AdminDashboardPage() {
             <p className="font-semibold text-text-primary">Payments</p><p className="text-xs text-text-muted">{stats.pendingPayments} awaiting approval</p>
           </Link>
         </div>
+        <Link
+          href="/admin/referrals"
+          className="group flex w-full items-center gap-4 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-amber-50 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:p-5"
+          aria-label="Open Referral Management"
+        >
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-primary">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-6 w-6"
+            >
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M20 8v6M23 11h-6" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-heading text-base font-bold text-text-primary sm:text-lg">
+              Referral Management
+            </span>
+            <span className="mt-1 block text-xs text-text-muted sm:text-sm">
+              Manage agents, referrals, commissions and payouts.
+            </span>
+          </span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-5 w-5 shrink-0 text-primary transition-transform group-hover:translate-x-1"
+          >
+            <path d="M5 12h14M12 5l7 7-7 7" />
+          </svg>
+        </Link>
       </div>
     </div>
   );
