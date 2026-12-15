@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { createPortal } from "react-dom";
 import { useEffect, useRef } from "react";
 import Button from "./Button";
 
@@ -28,22 +29,24 @@ export default function Modal({
   const overlayRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open) document.body.style.overflow = "hidden";
-    else document.body.style.overflow = "";
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, [open]);
 
   useEffect(() => {
+    if (!open) return;
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    if (open) window.addEventListener("keydown", handleEsc);
+    window.addEventListener("keydown", handleEsc);
     return () => window.removeEventListener("keydown", handleEsc);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const sizes = {
     sm: "max-w-sm",
@@ -51,49 +54,55 @@ export default function Modal({
     lg: "max-w-lg",
   };
 
-  return (
+  const modal = (
     <div
       ref={overlayRef}
-      className={cn("fixed inset-0 z-50 flex justify-center bg-text-primary/40 p-4", centerOnMobile ? "items-center" : "items-end sm:items-center")}
+      className={cn(
+        "fixed inset-0 z-[1000] flex justify-center overflow-y-auto bg-text-primary/50 p-4",
+        centerOnMobile ? "items-center" : "items-end sm:items-center"
+      )}
       onClick={(e) => {
         if (e.target === overlayRef.current) onClose();
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title || "Dialog"}
         className={cn(
-          "bg-surface shadow-elevated flex flex-col w-full",
+          "relative flex w-full flex-col overflow-hidden bg-surface shadow-elevated",
           fullScreenOnMobile
-            ? "h-[100dvh] sm:h-auto sm:max-h-[90vh] rounded-none sm:rounded-2xl border-0 sm:border sm:border-border"
-            : "max-h-[90vh] rounded-2xl border border-border m-4",
+            ? "min-h-[100dvh] rounded-none border-0 sm:min-h-0 sm:max-h-[90dvh] sm:rounded-2xl sm:border sm:border-border"
+            : "my-auto max-h-[calc(100dvh-2rem)] rounded-2xl border border-border",
           sizes[size],
-          "sm:mx-auto"
+          "shrink-0"
         )}
       >
         {title && (
-          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-4 py-3 border-b border-border bg-surface shrink-0">
-            <h2 className="font-heading font-semibold text-text-primary text-base truncate">
+          <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
+            <h2 className="truncate font-heading text-base font-semibold text-text-primary">
               {title}
             </h2>
             <button
               type="button"
               onClick={onClose}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-text-muted hover:bg-primary-light hover:text-primary"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-text-muted hover:bg-primary-light hover:text-primary"
               aria-label="Close"
             >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
           </div>
         )}
-        <div className="flex-1 overflow-y-auto px-4 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">{children}</div>
         {footer && (
-          <div className="sticky bottom-0 border-t border-border px-4 py-3 bg-surface shrink-0 flex flex-col sm:flex-row gap-2 sm:justify-end">
+          <div className="sticky bottom-0 flex shrink-0 flex-col gap-2 border-t border-border bg-surface px-4 py-3 sm:flex-row sm:justify-end">
             {footer}
           </div>
         )}
         {!footer && !title && (
-          <div className="absolute top-2 right-2">
+          <div className="absolute right-2 top-2">
             <Button variant="ghost" size="sm" onClick={onClose}>
               Close
             </Button>
@@ -102,4 +111,8 @@ export default function Modal({
       </div>
     </div>
   );
+
+  // Rendering at document.body prevents transformed, clipped, or stacked parent
+  // containers (such as the agent profile dropdown) from moving/cropping dialogs.
+  return createPortal(modal, document.body);
 }
