@@ -5,14 +5,13 @@
  * - Open in PORTRAIT first (not landscape)
  * - NO artificial zoom / supersample (that was stretching and blurring)
  * - Iframe fills the area 1:1 — clear and clean
- * - Bottom menu always visible: MS | G | Rotate | Save | Close
+ * - Bottom menu always visible: MS | G | Rotate | Close
  * - Rotate = full-phone landscape via CSS, still no zoom
  * - Never opens the file URL in the browser (no phone download)
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getMaterialSignedUrl } from "@/lib/actions/student/materials";
-import { getFile, putFile } from "@/lib/offline/cache";
 import { useToast } from "@/components/ui/Toast";
 
 type Material = {
@@ -63,8 +62,6 @@ function googleEmbedSrc(signedUrl: string): string {
 
 export default function DocumentViewerSecure({
   material,
-  subjectTitle,
-  topicTitle,
 }: {
   material: Material;
   subjectTitle?: string;
@@ -75,20 +72,12 @@ export default function DocumentViewerSecure({
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [iframeLoading, setIframeLoading] = useState(true);
-  const [downloading, setDownloading] = useState(false);
-  const [cached, setCached] = useState(false);
   const [engine, setEngine] = useState<ViewerEngine>("office");
   /** false = portrait (default on open); true = landscape full phone */
   const [landscape, setLandscape] = useState(false);
 
   const kind = kindFrom(material.title, material.source);
   const canEmbed = supportsEmbed(material.title, material.source);
-  const cacheKey = useMemo(() => `material:${material.id}`, [material.id]);
-
-  useEffect(() => {
-    void getFile(cacheKey).then((r) => setCached(Boolean(r)));
-  }, [cacheKey]);
-
   const close = useCallback(() => {
     setOpen(false);
     setSignedUrl(null);
@@ -142,33 +131,6 @@ export default function DocumentViewerSecure({
       showToast("Could not open document", "error");
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function saveOffline() {
-    if (downloading || cached || !signedUrl) return;
-    setDownloading(true);
-    try {
-      const response = await fetch(signedUrl);
-      if (!response.ok) throw new Error("fetch failed");
-      const blob = await response.blob();
-      await putFile(cacheKey, blob, {
-        materialId: material.id,
-        type: "document",
-        title: material.title,
-        size: blob.size,
-        downloadedAt: Date.now(),
-        subscriptionExpiresAt: null,
-        subjectTitle,
-        topicTitle,
-        coverUrl: material.cover_url || null,
-      });
-      setCached(true);
-      showToast("Saved to app downloads", "success");
-    } catch {
-      showToast("Could not save offline", "error");
-    } finally {
-      setDownloading(false);
     }
   }
 
@@ -318,15 +280,6 @@ export default function DocumentViewerSecure({
                 onClick={() => setLandscape((v) => !v)}
               >
                 {landscape ? "↕ Portrait" : "↻ Rotate"}
-              </button>
-              <button
-                type="button"
-                className={btn}
-                disabled={downloading || cached || !signedUrl}
-                onClick={() => void saveOffline()}
-                aria-label="Save offline in app"
-              >
-                {downloading ? "…" : cached ? "✓" : "↓"}
               </button>
               <button
                 type="button"

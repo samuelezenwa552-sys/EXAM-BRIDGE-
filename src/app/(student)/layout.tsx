@@ -2,7 +2,6 @@ import BackNavigation from "@/components/shared/BackNavigation";
 import RealtimeRefresh from "@/components/shared/RealtimeRefresh";
 import { StudentMenuProvider } from "@/components/student/StudentMenuContext";
 import { getCurrentProfileBrief, getCurrentProfile, isSubscriptionActive } from "@/lib/data/profile";
-import OfflineBanner from "@/components/student/OfflineBanner";
 import { createClient } from "@/lib/supabase/server";
 import { getMyNotificationAudiences } from "@/lib/data/notification-audiences";
 
@@ -16,8 +15,7 @@ export default async function StudentLayout({
   const profile = await getCurrentProfile();
   // Guest pages (e.g. /subjects preview) — no app shell
   if (!profile) {
-    return <><OfflineBanner />
-            {children}</>;
+    return <>{children}</>;
   }
 
   const brief = await getCurrentProfileBrief();
@@ -40,7 +38,6 @@ export default async function StudentLayout({
       unreadCount={unreadCount || 0}
       hasAgentAccess={hasAgentAccess}
     >
-      <OfflineBanner />
       <RealtimeRefresh />
       <BackNavigation />
       {children}

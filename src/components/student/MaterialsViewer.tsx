@@ -76,7 +76,7 @@ function HeldDocumentCard({
 
 /**
  * Student materials list.
- * Open-only cards; offline save lives inside each secure viewer (↓).
+ * Open-only cards; all materials are streamed in the in-app viewers.
  * Availability is enforced on the server; this UI mirrors the same rules.
  */
 export default function MaterialsViewer({

@@ -8,14 +8,7 @@ import {
   type PointerEvent as RPointerEvent,
 } from "react";
 import { getMaterialSignedUrl } from "@/lib/actions/student/materials";
-import {
-  getFile,
-  putFile,
-  setActiveCacheKey,
-  type CacheMeta,
-} from "@/lib/offline/cache";
 import { cn } from "@/lib/utils";
-import { useToast } from "@/components/ui/Toast";
 import CoverThumb from "@/components/shared/CoverThumb";
 import { getCoverSignedUrl } from "@/lib/actions/student/materials";
 
@@ -29,9 +22,6 @@ type MaterialProp = {
 
 type VideoProps = {
   material: MaterialProp;
-  offlineBlob?: Blob | null;
-  forceOpen?: boolean;
-  onClosed?: () => void;
   subjectTitle?: string;
   topicTitle?: string;
 };
@@ -45,29 +35,17 @@ function formatTime(s: number): string {
   return `${m}:${sec.toString().padStart(2, "0")}`;
 }
 
-export default function VideoPlayerSecure({
-  material,
-  offlineBlob = null,
-  forceOpen = false,
-  onClosed,
-  subjectTitle,
-  topicTitle,
-}: VideoProps) {
+export default function VideoPlayerSecure({ material }: VideoProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTap = useRef<{ t: number; side: "left" | "right" } | null>(null);
-  const objectUrlRef = useRef<string | null>(null);
   const singleTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const { showToast } = useToast();
   const [coverPoster, setCoverPoster] = useState<string | null>(null);
-  const [cached, setCached] = useState(false);
-  const [downloading, setDownloading] = useState(false);
-  const [dlProgress, setDlProgress] = useState(0);
   const [open, setOpen] = useState(false);
   const [iosFs, setIosFs] = useState(false);
   const [rotateHint, setRotateHint] = useState(false);
@@ -83,8 +61,6 @@ export default function VideoPlayerSecure({
   const [isFs, setIsFs] = useState(false);
   const [ripple, setRipple] = useState<"left" | "right" | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
-
-  const cacheKey = `video:${material.id}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -112,18 +88,7 @@ export default function VideoPlayerSecure({
   const loadUrl = useCallback(async () => {
     setLoading(true);
     setError(null);
-    setActiveCacheKey(cacheKey);
     try {
-      const local = await getFile(cacheKey);
-      if (local) {
-        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
-        const ou = URL.createObjectURL(local.blob);
-        objectUrlRef.current = ou;
-        setUrl(ou);
-        setCached(true);
-        setLoading(false);
-        return;
-      }
       const res = await getMaterialSignedUrl(material.id);
       if ("error" in res) {
         setError(res.error);
@@ -131,13 +96,12 @@ export default function VideoPlayerSecure({
         return;
       }
       setUrl(res.url);
-      setCached(false);
     } catch {
       setError("Failed to load video");
     } finally {
       setLoading(false);
     }
-  }, [cacheKey, material.id]);
+  }, [material.id]);
 
   async function openPlayer() {
     setOpen(true);
@@ -222,8 +186,6 @@ export default function VideoPlayerSecure({
 
   useEffect(() => {
     return () => {
-      setActiveCacheKey(null);
-      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
       if (hideTimer.current) clearTimeout(hideTimer.current);
       document.body.style.overflow = "";
     };
@@ -363,53 +325,6 @@ export default function VideoPlayerSecure({
     setCurrent(v.currentTime);
   }
 
-  async function downloadOffline() {
-    setDownloading(true);
-    setDlProgress(0);
-    try {
-      const res = await getMaterialSignedUrl(material.id);
-      if ("error" in res) {
-        setError(res.error);
-        return;
-      }
-      const response = await fetch(res.url);
-      const total = Number(response.headers.get("content-length") || 0);
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error("No stream");
-      const chunks: BlobPart[] = [];
-      let received = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        received += value.length;
-        if (total) setDlProgress(Math.round((received / total) * 100));
-      }
-      const blob = new Blob(chunks, { type: "video/mp4" });
-      const meta: CacheMeta = {
-        materialId: material.id,
-        type: "video",
-        title: material.title,
-        size: blob.size,
-        downloadedAt: Date.now(),
-        subscriptionExpiresAt: res.subscriptionExpiresAt
-          ? new Date(res.subscriptionExpiresAt).getTime()
-          : null,
-        subjectTitle: subjectTitle || undefined,
-        topicTitle: topicTitle || undefined,
-        coverUrl: material.cover_url || undefined,
-      };
-      await putFile(cacheKey, blob, meta);
-      setCached(true);
-      showToast("Saved to app downloads", "success");
-    } catch {
-      setError("Download failed");
-      showToast("Could not save offline", "error");
-    } finally {
-      setDownloading(false);
-    }
-  }
-
   const playedPct = duration ? (current / duration) * 100 : 0;
   const bufferedPct = duration ? (buffered / duration) * 100 : 0;
 
@@ -502,19 +417,6 @@ export default function VideoPlayerSecure({
               !controls && "opacity-0 pointer-events-none"
             )}
           >
-            <button
-              type="button"
-              className="min-w-[44px] min-h-[44px] rounded-full bg-black/60 text-white text-sm disabled:opacity-40"
-              disabled={downloading || cached}
-              onClick={(e) => {
-                e.stopPropagation();
-                void downloadOffline();
-              }}
-              aria-label="Save offline in app"
-              title={cached ? "Saved in app" : downloading ? `${dlProgress}%` : "Save offline in app"}
-            >
-              {downloading ? "…" : cached ? "✓" : "↓"}
-            </button>
             <button
               type="button"
               className="min-w-[44px] min-h-[44px] rounded-full bg-black/60 text-white text-sm"

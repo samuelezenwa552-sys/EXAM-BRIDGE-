@@ -10,14 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
 import { getMaterialSignedUrl } from "@/lib/actions/student/materials";
-import {
-  getFile,
-  putFile,
-  setActiveCacheKey,
-  type CacheMeta,
-} from "@/lib/offline/cache";
 import { cn } from "@/lib/utils";
-import { useToast } from "@/components/ui/Toast";
 import CoverThumb from "@/components/shared/CoverThumb";
 
 type MaterialProp = {
@@ -30,23 +23,19 @@ type MaterialProp = {
 
 type Props = {
   material: MaterialProp;
-  /** Open from IndexedDB / downloads page without network */
+  /** Legacy compatibility only; offline blobs are no longer opened. */
   offlineBlob?: Blob | null;
-  /** Start open immediately (downloads page) */
+  /** Start open immediately for legacy viewer integrations. */
   forceOpen?: boolean;
   onClosed?: () => void;
-  /** Optional labels stored with offline cache */
   subjectTitle?: string;
   topicTitle?: string;
 };
 
 export default function PDFViewerSecure({
   material,
-  offlineBlob = null,
   forceOpen = false,
   onClosed,
-  subjectTitle,
-  topicTitle,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<Map<number, HTMLDivElement>>(new Map());
@@ -54,16 +43,12 @@ export default function PDFViewerSecure({
   const [loading, setLoading] = useState(false);
   const [numPages, setNumPages] = useState(0);
   const [visiblePage, setVisiblePage] = useState(1);
-  const { showToast } = useToast();
-  const [cached, setCached] = useState(false);
-  const [downloading, setDownloading] = useState(false);
   const [open, setOpen] = useState(false);
   const [controls, setControls] = useState(true);
   const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
   const rendered = useRef<Set<number>>(new Set());
   const renderTasks = useRef<Map<number, RenderTask>>(new Map());
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cacheKey = `pdf:${material.id}`;
   const scrollRatioRef = useRef(0);
   const fsTried = useRef(false);
 
@@ -73,7 +58,7 @@ export default function PDFViewerSecure({
     hideTimer.current = setTimeout(() => setControls(false), 3000);
   }, []);
 
-  /** Single render path for online + offline */
+  /** Render pages from the current online response. */
   const renderPageInto = useCallback(
     async (pageNum: number, container: HTMLDivElement) => {
       const doc = pdfDocRef.current;
@@ -158,21 +143,7 @@ export default function PDFViewerSecure({
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    setActiveCacheKey(cacheKey);
     try {
-      if (offlineBlob) {
-        await openPdfData(await offlineBlob.arrayBuffer());
-        setCached(true);
-        setLoading(false);
-        return;
-      }
-      const local = await getFile(cacheKey);
-      if (local) {
-        await openPdfData(await local.blob.arrayBuffer());
-        setCached(true);
-        setLoading(false);
-        return;
-      }
       const res = await getMaterialSignedUrl(material.id);
       if ("error" in res) {
         setError(res.error);
@@ -195,13 +166,12 @@ export default function PDFViewerSecure({
       } else {
         await openPdfData(buffer);
       }
-      setCached(false);
     } catch {
       setError("Failed to load PDF");
     } finally {
       setLoading(false);
     }
-  }, [cacheKey, material.id, offlineBlob, openPdfData]);
+  }, [material.id, openPdfData]);
 
   async function tryFullscreen(el: HTMLElement) {
     try {
@@ -374,41 +344,6 @@ export default function PDFViewerSecure({
     return () => root.removeEventListener("scroll", onScroll);
   }, [open, numPages]);
 
-  async function downloadOffline() {
-    if (downloading || cached) return;
-    setDownloading(true);
-    try {
-      const res = await getMaterialSignedUrl(material.id);
-      if ("error" in res) {
-        showToast(res.error, "error");
-        return;
-      }
-      const response = await fetch(res.url);
-      const blob = await response.blob();
-      const meta: CacheMeta = {
-        materialId: material.id,
-        type: "pdf",
-        title: material.title,
-        size: blob.size,
-        downloadedAt: Date.now(),
-        subscriptionExpiresAt: res.subscriptionExpiresAt
-          ? new Date(res.subscriptionExpiresAt).getTime()
-          : null,
-        subjectTitle: subjectTitle || undefined,
-        topicTitle: topicTitle || undefined,
-        coverUrl: material.cover_url || undefined,
-      };
-      await putFile(cacheKey, blob, meta);
-      setCached(true);
-      showToast("Saved to app downloads", "success");
-    } catch {
-      setError("Download failed");
-      showToast("Could not save offline", "error");
-    } finally {
-      setDownloading(false);
-    }
-  }
-
   return (
     <div className="space-y-3 select-none" onContextMenu={(e) => e.preventDefault()}>
       {!forceOpen && (
@@ -478,21 +413,6 @@ export default function PDFViewerSecure({
             )}
             style={{ top: "calc(0.75rem + env(safe-area-inset-top))" }}
           >
-            {!offlineBlob && (
-              <button
-                type="button"
-                className="min-w-[44px] min-h-[44px] rounded-full bg-black/60 text-white text-sm disabled:opacity-40"
-                disabled={downloading || cached}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void downloadOffline();
-                }}
-                aria-label="Save offline in app"
-                title={cached ? "Saved in app" : "Save offline in app"}
-              >
-                {downloading ? "…" : cached ? "✓" : "↓"}
-              </button>
-            )}
             <button
               type="button"
               className="min-w-[44px] min-h-[44px] rounded-full bg-black/60 text-white text-lg"

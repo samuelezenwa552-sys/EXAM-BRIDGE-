@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 
-const SESSION_KEY = "eb_offline_banner_dismissed";
+const SESSION_KEY = "eb_connection_banner_dismissed";
 
 export default function OfflineBanner() {
   const [offline, setOffline] = useState(false);
@@ -35,14 +34,8 @@ export default function OfflineBanner() {
   return (
     <div className="sticky top-0 z-40 bg-text-primary text-white px-3 py-2 flex items-center gap-2 text-xs sm:text-sm">
       <span className="flex-1">
-        You&apos;re offline. Only downloaded content is available.
+        You&apos;re offline. Reconnect to continue using Exam Bridge.
       </span>
-      <Link
-        href="/downloads"
-        className="shrink-0 underline font-semibold whitespace-nowrap"
-      >
-        View Downloads
-      </Link>
       <button
         type="button"
         className="shrink-0 min-w-[32px] min-h-[32px] rounded-full bg-white/15"

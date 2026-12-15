@@ -7,7 +7,6 @@ import {
   type ReactNode,
 } from "react";
 import StudentSidebar from "@/components/student/StudentSidebar";
-import CacheManager from "@/components/student/CacheManager";
 
 type UserBrief = { fullName: string; avatarUrl: string | null; unreadCount: number };
 
@@ -47,7 +46,6 @@ export function StudentMenuProvider({
   return (
     <StudentUserContext.Provider value={brief}>
       <StudentMenuContext.Provider value={() => setSidebarOpen(true)}>
-        <CacheManager />
         <div className="flex min-h-screen bg-background">
           <StudentSidebar
             open={sidebarOpen}

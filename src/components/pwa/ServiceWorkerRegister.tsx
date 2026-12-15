@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 /**
  * Registers SW in production and offers a non-looping refresh when a new
- * worker is waiting (after Vercel deploy). Does not clear IndexedDB downloads.
+ * worker is waiting (after Vercel deploy). Keeps the app shell available for updates.
  */
 export default function ServiceWorkerRegister() {
   const [updateReady, setUpdateReady] = useState(false);
@@ -56,7 +56,7 @@ export default function ServiceWorkerRegister() {
         A new version of Exam Bridge is available.
       </p>
       <p className="text-xs text-text-muted mt-0.5">
-        Offline downloads stay on this device. Tap refresh to load the update.
+        Tap refresh to load the latest version of Exam Bridge.
       </p>
       <button
         type="button"

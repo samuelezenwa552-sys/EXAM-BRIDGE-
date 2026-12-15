@@ -75,7 +75,7 @@ export default async function SubscribePage() {
             <span className="text-base font-semibold text-[#D1FAE5]">/ month</span>
           </p>
           <p className="text-[13px] text-[#D1FAE5] mt-2">
-            {isRenewal ? "Renew your access to continue learning." : "Videos, PDF notes and unlimited CBT practice — with offline downloads."}
+            {isRenewal ? "Renew your access to continue learning." : "Videos, PDF notes and unlimited CBT practice."}
           </p>
         </div>
 
