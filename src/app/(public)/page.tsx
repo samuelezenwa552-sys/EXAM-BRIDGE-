@@ -6,6 +6,7 @@ import Button from "@/components/ui/Button";
 import ExamBridgeHowItWorks from "@/components/landing/ExamBridgeHowItWorks";
 import { pageMeta } from "@/lib/seo";
 import { getPublicSettings } from "@/lib/data/student/settings";
+import { getPublicPricingSettings } from "@/lib/data/platformSettings";
 
 export const metadata: Metadata = pageMeta({
   title: "Exam Bridge — Ace JAMB & WAEC with Focused Practice",
@@ -16,9 +17,12 @@ export const metadata: Metadata = pageMeta({
 export const dynamic = "force-dynamic";
 
 export default async function LandingPage() {
-  const settings = await getPublicSettings();
-  const firstPrice = Number(settings.subscription_price || 0);
-  const renewalPrice = Number(settings.renewal_subscription_price || settings.subscription_price || 0);
+  const [settings, pricing] = await Promise.all([
+    getPublicSettings(),
+    getPublicPricingSettings(),
+  ]);
+  const firstPrice = Number(pricing.subscription_price) || 0;
+  const renewalPrice = Number(pricing.renewal_subscription_price) || 0;
 
   const jsonLd = {
     "@context": "https://schema.org",

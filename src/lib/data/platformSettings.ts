@@ -1,5 +1,6 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export type PaymentMode = "manual" | "flutterwave";
 
@@ -19,8 +20,8 @@ export type PlatformSettings = {
 };
 
 const defaults: PlatformSettings = {
-  subscription_price: "5000",
-  renewal_subscription_price: "5000",
+  subscription_price: "",
+  renewal_subscription_price: "",
   bank_name: "",
   account_name: "",
   account_number: "",
@@ -88,4 +89,42 @@ export async function getSupportUrl(): Promise<string | null> {
   const map = await readSettings();
   const url = (map.telegram_support_url || "").trim();
   return url ? url : null;
+}
+
+
+/**
+ * Public landing-page pricing.
+ *
+ * The settings table is intentionally readable only by authenticated users.
+ * Read only the two non-sensitive pricing keys with the server-only service
+ * role so logged-out visitors see the same saved prices as signed-in students.
+ * No bank details, payment keys, or other settings are exposed.
+ */
+export async function getPublicPricingSettings(): Promise<{
+  subscription_price: string;
+  renewal_subscription_price: string;
+}> {
+  noStore();
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("settings")
+      .select("key, value")
+      .in("key", ["subscription_price", "renewal_subscription_price"]);
+
+    if (error) throw error;
+
+    const values: Record<string, string> = {};
+    (data || []).forEach((row: { key: string; value: string | null }) => {
+      values[row.key] = (row.value || "").trim();
+    });
+
+    return {
+      subscription_price: values.subscription_price || "",
+      renewal_subscription_price: values.renewal_subscription_price || "",
+    };
+  } catch {
+    // Never invent a price when the database/service role is unavailable.
+    return { subscription_price: "", renewal_subscription_price: "" };
+  }
 }

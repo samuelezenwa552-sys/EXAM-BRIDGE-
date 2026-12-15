@@ -59,7 +59,7 @@ export default async function SubscribePage() {
       <div className="px-4 sm:px-6 py-5 max-w-lg mx-auto space-y-5">
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4"><p className="text-xs font-bold text-emerald-900">First subscription</p><p className="mt-1 text-xl font-extrabold text-emerald-950">₦{Number(settings.subscription_price || 0).toLocaleString("en-NG")}</p></div>
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-bold text-amber-900">Renewal</p><p className="mt-1 text-xl font-extrabold text-amber-950">₦{Number(settings.renewal_subscription_price || settings.subscription_price || 0).toLocaleString("en-NG")}</p></div>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-bold text-amber-900">Renewal</p><p className="mt-1 text-xl font-extrabold text-amber-950">₦{Number(settings.renewal_subscription_price || 0).toLocaleString("en-NG")}</p></div>
         </div>
         {/* Price hero */}
         <div className="relative overflow-hidden rounded-3xl bg-hero-emerald text-white p-5 shadow-tile">

@@ -10,8 +10,8 @@ export type AppSettings = {
 };
 
 const defaults: AppSettings = {
-  subscription_price: "5000",
-  renewal_subscription_price: "5000",
+  subscription_price: "",
+  renewal_subscription_price: "",
   bank_name: "",
   account_name: "",
   account_number: "",

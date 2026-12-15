@@ -56,9 +56,8 @@ export default async function AdminProfilePage() {
             subjects: stats.subjects,
           }}
           settings={{
-            subscription_price: settings.subscription_price || "5000",
-            renewal_subscription_price:
-              settings.renewal_subscription_price || "5000",
+            subscription_price: settings.subscription_price || "",
+            renewal_subscription_price: settings.renewal_subscription_price || "",
             bank_name: settings.bank_name || "",
             account_name: settings.account_name || "",
             account_number: settings.account_number || "",
