@@ -11,6 +11,8 @@ import {
 } from "@/lib/data/student/profile";
 import { getVideosGlobal } from "@/lib/data/contentAvailability";
 import { createClient } from "@/lib/supabase/server";
+import { getSupportUrl } from "@/lib/data/platformSettings";
+import SupportFab from "@/components/shared/SupportFab";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,7 @@ export default async function DashboardPage() {
   const profile = await getCurrentProfile();
   const subscribed = isSubscriptionActive(profile);
   const videosGlobal = await getVideosGlobal();
+  const supportUrl = await getSupportUrl();
   const firstName =
     profile?.full_name?.split(" ")[0] ||
     profile?.email?.split("@")[0] ||
@@ -221,6 +224,7 @@ export default async function DashboardPage() {
         </Section>
 
       </div>
+      <SupportFab url={supportUrl} />
     </div>
   );
 }

@@ -186,11 +186,11 @@ export default function SettingsForm({
       />
 
       <Input
-        label="Telegram support link"
+        label="Support contact link (Telegram or WhatsApp)"
         value={v.telegram_support_url}
         onChange={(e) => set("telegram_support_url")(e.target.value)}
-        placeholder="https://t.me/exambridge"
-        helperText="Opens from the floating support button on the landing page and dashboard."
+        placeholder="https://t.me/exambridge or https://wa.me/234..."
+        helperText="Students and agents can use the contact button on their dashboards. Paste either a Telegram or WhatsApp link."
       />
 
       {v.payment_mode === "manual" && (

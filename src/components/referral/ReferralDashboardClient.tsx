@@ -142,27 +142,7 @@ export default function ReferralDashboardClient({ data }: Props) {
         {msg && <p className="text-sm text-text-secondary">{msg}</p>}
       </div>}
 
-      {isApprovedAgent && <div className="rounded-2xl border border-border bg-surface p-4">
-        <h2 className="font-heading font-semibold mb-3">Payout history</h2>
-        {data.payouts.length === 0 ? (
-          <p className="text-sm text-text-muted">No payouts yet.</p>
-        ) : (
-          <ul className="space-y-2">
-            {data.payouts.map((p) => (
-              <li key={p.id} className="text-sm border-b border-border/60 pb-2">
-                <div className="flex justify-between">
-                  <span className="font-medium">{p.reference}</span>
-                  <span>{formatNaira(p.amount_kobo)}</span>
-                </div>
-                <p className="text-xs text-text-muted capitalize">
-                  {p.status}
-                  {p.transaction_ref ? ` · ${p.transaction_ref}` : ""}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>}
+
     </div>
   );
 }
