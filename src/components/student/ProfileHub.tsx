@@ -19,6 +19,9 @@ import { NIGERIA_STATES } from "@/lib/constants/nigeria-states";
 
 export type ProfileHubProps = {
   fullName: string;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
   email: string;
   phone: string;
   avatarUrl: string | null;
@@ -43,6 +46,9 @@ function initials(name: string): string {
 
 export default function ProfileHub({
   fullName,
+  firstName,
+  middleName,
+  lastName,
   email,
   phone,
   avatarUrl,
@@ -56,7 +62,9 @@ export default function ProfileHub({
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
-  const [name, setName] = useState(fullName);
+  const [firstVal, setFirstVal] = useState(firstName || "");
+  const [middleVal, setMiddleVal] = useState(middleName || "");
+  const [lastVal, setLastVal] = useState(lastName || "");
   const [phoneVal, setPhoneVal] = useState(phone);
   const [stateVal, setStateVal] = useState(stateOfOrigin || "");
   const [curPw, setCurPw] = useState("");
@@ -64,9 +72,24 @@ export default function ProfileHub({
   const [confirmPw, setConfirmPw] = useState("");
   const [pending, startTransition] = useTransition();
 
+  const hasStructuredName = Boolean(firstName || lastName);
+  const displayName = hasStructuredName
+    ? [firstName, middleName, lastName].filter(Boolean).join(" ")
+    : fullName;
+
   function saveProfile() {
+    if (!firstVal.trim() || !lastVal.trim()) {
+      showToast("First name and last name are required", "error");
+      return;
+    }
     startTransition(async () => {
-      const res = await updateProfile({ fullName: name, phone: phoneVal, stateOfOrigin: stateVal });
+      const res = await updateProfile({
+        firstName: firstVal,
+        middleName: middleVal,
+        lastName: lastVal,
+        phone: phoneVal,
+        stateOfOrigin: stateVal,
+      });
       if (!res.success) showToast(res.error, "error");
       else {
         showToast("Profile updated", "success");
@@ -163,10 +186,18 @@ export default function ProfileHub({
       {/* Identity */}
       <div className="rounded-2xl bg-gradient-to-br from-primary-dark via-primary to-primary-dark text-white p-5 shadow-md">
         <div className="flex items-start gap-4">
-          <AvatarUpload name={fullName || email || "S"} avatarUrl={avatarUrl} size={80} />
+          <AvatarUpload name={displayName || email || "S"} avatarUrl={avatarUrl} size={80} />
           <div className="min-w-0 flex-1">
             <h2 className="font-heading text-lg sm:text-xl font-bold truncate">
-              {fullName || "Student"}
+              {hasStructuredName ? (
+                <>
+                  <span className="font-semibold">{firstName}</span>
+                  {middleName && <span className="mx-1">{middleName}</span>}
+                  <span className="font-semibold">{lastName}</span>
+                </>
+              ) : (
+                fullName || "Student"
+              )}
             </h2>
             <p className="text-sm text-white/80 truncate">{email}</p>
             {stateOfOrigin && (
@@ -318,9 +349,21 @@ export default function ProfileHub({
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit profile">
         <div className="space-y-4">
           <Input
-            label="Full name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            label="First name"
+            value={firstVal}
+            onChange={(e) => setFirstVal(e.target.value)}
+            required
+          />
+          <Input
+            label="Middle name (optional)"
+            value={middleVal}
+            onChange={(e) => setMiddleVal(e.target.value)}
+          />
+          <Input
+            label="Last name"
+            value={lastVal}
+            onChange={(e) => setLastVal(e.target.value)}
+            required
           />
           <Input
             label="Phone"

@@ -28,9 +28,11 @@ export default function RegisterForm({ subjects = [] }: { subjects: SubjectOptio
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const next: Record<string, string> = {};
-    ["fullName", "email", "phone", "stateOfOrigin", "password", "confirmPassword", "terms"].forEach((key) => {
+    ["firstName", "middleName", "lastName", "email", "phone", "stateOfOrigin", "password", "confirmPassword", "terms"].forEach((key) => {
       next[key] = String(data.get(key) || "");
     });
+    if (!next.firstName.trim()) return setError("Please enter your first name.");
+    if (!next.lastName.trim()) return setError("Please enter your last name.");
     if (!next.stateOfOrigin) return setError("Please select your state of origin.");
     if (next.password.length < 6) return setError("Password must contain at least 6 characters.");
     if (next.password !== next.confirmPassword) return setError("Passwords do not match.");
@@ -47,6 +49,11 @@ export default function RegisterForm({ subjects = [] }: { subjects: SubjectOptio
     setError(null);
     const formData = new FormData();
     Object.entries(details).forEach(([key, value]) => formData.set(key, value));
+    // Build full name from first, middle, last for Supabase auth
+    const fname = details["firstName"] || "";
+    const mname = details["middleName"] || "";
+    const lname = details["lastName"] || "";
+    formData.set("fullName", [fname, mname.trim(), lname].filter(Boolean).join(" "));
     formData.set("ref", refCode);
     selected.forEach((id) => formData.append("subjectIds", id));
     try {
@@ -128,7 +135,9 @@ export default function RegisterForm({ subjects = [] }: { subjects: SubjectOptio
             <Input id="referralCode" name="ref" value={manualRefCode} onChange={(event) => setManualRefCode(event.target.value.toUpperCase())} placeholder="Enter agent code, if you have one" />
             {urlRefCode && <p className="text-xs font-medium text-emerald-700">Referral code {urlRefCode} has been applied automatically.</p>}
           </div>
-          <Input name="fullName" label="Full name" placeholder="Ada Okafor" required />
+          <Input name="firstName" label="First name" placeholder="Ada" required />
+          <Input name="middleName" label="Middle name (optional)" placeholder="Grace" />
+          <Input name="lastName" label="Last name" placeholder="Okafor" required />
           <Input name="email" type="email" label="Email" placeholder="you@email.com" required />
           <Input name="phone" type="tel" label="Phone" placeholder="+234 800 000 0000" />
           <div>

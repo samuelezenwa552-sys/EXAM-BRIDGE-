@@ -58,11 +58,14 @@ function isEmailNotConfirmedError(message?: string): boolean {
 export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
-  const fullName = String(formData.get("fullName") || "").trim();
+  const firstName = String(formData.get("firstName") || "").trim();
+  const middleName = String(formData.get("middleName") || "").trim();
+  const lastName = String(formData.get("lastName") || "").trim();
+  const fullName = [firstName, middleName.trim(), lastName].filter(Boolean).join(" ");
   const phone = String(formData.get("phone") || "").trim();
   const stateOfOrigin = String(formData.get("stateOfOrigin") || "").trim();
 
-  if (!email || !password || !fullName) {
+  if (!email || !password || !firstName || !lastName) {
     return { error: "Name, email and password are required." };
   }
   if (!stateOfOrigin) {
@@ -89,6 +92,9 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
       emailRedirectTo: authCallbackUrl("/dashboard"),
       data: {
         full_name: fullName,
+        first_name: firstName || null,
+        middle_name: middleName || null,
+        last_name: lastName || null,
         phone,
         state_of_origin: stateOfOrigin,
         account_type: "student",
@@ -115,6 +121,23 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
     const subjectResult = await attachSubjectsForUser(userId, subjectIds);
     if (subjectResult.error)
       console.error("post-signup subject selection", subjectResult.error);
+    // Persist structured names alongside full_name for the profile pages.
+    // Best-effort: a schema/trigger gap must not block registration.
+    try {
+      const admin = createAdminClient();
+      const { error: nameErr } = await admin
+        .from("profiles")
+        .update({
+          first_name: firstName || null,
+          middle_name: middleName || null,
+          last_name: lastName || null,
+          state_of_origin: stateOfOrigin || null,
+        })
+        .eq("id", userId);
+      if (nameErr) console.error("post-signup structured name save", nameErr.message);
+    } catch (e) {
+      console.error("post-signup structured name save", e);
+    }
   }
 
   // When Supabase "Confirm email" is enabled, sign-up does not create an
@@ -132,9 +155,13 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
 export async function signUpAgent(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
-  const fullName = String(formData.get("fullName") || "").trim();
+  const firstName = String(formData.get("firstName") || "").trim();
+  const middleName = String(formData.get("middleName") || "").trim();
+  const lastName = String(formData.get("lastName") || "").trim();
+  const fullName = [firstName, middleName.trim(), lastName].filter(Boolean).join(" ");
   const phone = String(formData.get("phone") || "").trim();
-  if (!email || !password || !fullName) {
+  const stateOfOrigin = String(formData.get("stateOfOrigin") || "").trim();
+  if (!email || !password || !firstName || !lastName) {
     return { error: "Name, email and password are required." };
   }
   if (password.length < 6) {
@@ -155,7 +182,11 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
       emailRedirectTo: authCallbackUrl("/agent/dashboard"),
       data: {
         full_name: fullName,
+        first_name: firstName || null,
+        middle_name: middleName || null,
+        last_name: lastName || null,
         phone,
+        state_of_origin: stateOfOrigin,
         account_type: "agent",
       },
     },
@@ -196,7 +227,11 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
       id: userId,
       email,
       full_name: fullName,
+      first_name: firstName || null,
+      middle_name: middleName || null,
+      last_name: lastName || null,
       phone,
+      state_of_origin: stateOfOrigin,
       role: "agent",
       status: "inactive",
     },
@@ -249,7 +284,20 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
     if (lastErr) return { error: lastErr };
   }
 
-  // Client navigates; avoid relying only on redirect throw from server actions
+  // Persist structured names/state on the referral profile used by the
+  // agent Account Details page. A failure here must not block registration.
+  {
+    const { error: nameErr } = await admin
+      .from("referral_profiles")
+      .update({
+        first_name: firstName || null,
+        middle_name: middleName || null,
+        last_name: lastName || null,
+        state: stateOfOrigin || null,
+      })
+      .eq("user_id", userId);
+    if (nameErr) console.error("agent structured name save", nameErr.message);
+  }
   await notifyAdmins({
     title: "New agent application",
     body: `${fullName} applied to join the ExamBridge Partner Programme.`,

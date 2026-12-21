@@ -3,6 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 export type StudentProfile = {
   id: string;
   full_name: string | null;
+  first_name?: string | null;
+  middle_name?: string | null;
+  last_name?: string | null;
   email: string | null;
   phone: string | null;
   role: string;

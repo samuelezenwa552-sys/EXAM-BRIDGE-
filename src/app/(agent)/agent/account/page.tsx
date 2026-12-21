@@ -22,7 +22,7 @@ export default async function AgentAccountPage() {
         .single(),
       supabase
         .from("profiles")
-        .select("email, phone, full_name, created_at")
+        .select("email, phone, full_name, first_name, middle_name, last_name, state_of_origin, created_at")
         .eq("id", user.id)
         .single(),
       supabase
@@ -34,13 +34,27 @@ export default async function AgentAccountPage() {
         .maybeSingle(),
     ]);
 
+  // Prefer separately saved name columns (profiles/referral_profiles).
+  // Never split full_name to guess name parts for existing accounts.
+  const savedFirst = agent?.first_name || profile?.first_name || null;
+  const savedMiddle = agent?.middle_name || profile?.middle_name || null;
+  const savedLast = agent?.last_name || profile?.last_name || null;
+  const hasStructuredName = Boolean(savedFirst || savedLast);
+  const savedState = profile?.state_of_origin || agent?.state || null;
+
+  const nameRows: [string, string | null | undefined][] = hasStructuredName
+    ? [
+        ["First name", savedFirst],
+        ["Middle name", savedMiddle],
+        ["Last name", savedLast],
+      ]
+    : [["Full name", profile?.full_name]];
+
   const details: [string, string | null | undefined][] = [
-    ["First name", agent?.first_name],
-    ["Middle name", agent?.middle_name],
-    ["Last name", agent?.last_name],
+    ...nameRows,
     ["Email", profile?.email || user.email],
     ["Phone", profile?.phone],
-    ["State", agent?.state],
+    ["State of Origin", savedState],
     [
       "Registered",
       agent?.created_at

@@ -70,6 +70,9 @@ export default async function ProfilePage() {
       <div className="px-4 sm:px-6 py-5 max-w-lg mx-auto">
         <ProfileHub
           fullName={profile.full_name || ""}
+          firstName={profile.first_name || null}
+          middleName={profile.middle_name || null}
+          lastName={profile.last_name || null}
           email={profile.email || ""}
           phone={profile.phone || ""}
           avatarUrl={avatarDisplay}

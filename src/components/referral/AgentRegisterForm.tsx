@@ -7,6 +7,7 @@ import { resendSignupConfirmation, signUpAgent } from "@/app/actions/auth";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import PasswordInput from "@/components/ui/PasswordInput";
+import { NIGERIA_STATES } from "@/lib/constants/nigeria-states";
 
 export default function AgentRegisterForm() {
   const router = useRouter();
@@ -27,9 +28,9 @@ export default function AgentRegisterForm() {
       const formData = new FormData(e.currentTarget);
       const firstName = String(formData.get("firstName") || "").trim();
       const middleName = String(formData.get("middleName") || "").trim();
-      const surname = String(formData.get("surname") || "").trim();
-      if (!firstName || !surname) { setError("Enter your first name and surname."); return; }
-      formData.set("fullName", [firstName, middleName, surname].filter(Boolean).join(" "));
+      const lastName = String(formData.get("lastName") || "").trim();
+      if (!firstName || !lastName) { setError("Enter your first name and last name."); return; }
+      formData.set("fullName", [firstName, middleName, lastName].filter(Boolean).join(" "));
       const password = String(formData.get("password") || "");
       const confirm = String(formData.get("confirmPassword") || "");
       if (password !== confirm) {
@@ -112,8 +113,24 @@ export default function AgentRegisterForm() {
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Input name="firstName" label="First name" placeholder="e.g. Ada" required />
-            <Input name="middleName" label="Middle name" placeholder="e.g. Grace" />
-            <Input name="surname" label="Surname" placeholder="e.g. Okafor" required />
+            <Input name="middleName" label="Middle name (optional)" placeholder="e.g. Grace" />
+            <Input name="lastName" label="Last name" placeholder="e.g. Okafor" required />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-text-primary">State of Origin <span className="text-error">*</span></label>
+            <select
+              name="stateOfOrigin"
+              required
+              defaultValue=""
+              className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+            >
+              <option value="" disabled>Select your state</option>
+              {NIGERIA_STATES.map((state) => (
+                <option key={state === "FCT" ? "FCT (Abuja)" : state} value={state === "FCT" ? "FCT (Abuja)" : state}>
+                  {state === "FCT" ? "FCT (Abuja)" : state}
+                </option>
+              ))}
+            </select>
           </div>
           <Input name="email" type="email" label="Email" placeholder="e.g. ada@example.com" required />
           <Input name="phone" type="tel" label="Phone" placeholder="e.g. 08012345678" />
