@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import Logo from "@/components/brand/Logo";
 import LoginForm from "@/components/student/LoginForm";
 import { pageMeta } from "@/lib/seo";
@@ -22,7 +23,9 @@ export default function LoginPage() {
           </h1>
           <p className="text-sm text-text-secondary">Log in to continue learning</p>
         </div>
-        <LoginForm />
+        <Suspense fallback={<div className="text-sm text-text-muted text-center">Loading…</div>}>
+          <LoginForm />
+        </Suspense>
         <p className="text-center text-sm text-text-muted">
           Don&apos;t have an account?{" "}
           <Link href="/register" className="text-primary font-semibold hover:underline">

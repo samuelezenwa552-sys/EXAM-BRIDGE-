@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { signUpAgent } from "@/app/actions/auth";
+import { resendSignupConfirmation, signUpAgent } from "@/app/actions/auth";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import PasswordInput from "@/components/ui/PasswordInput";
@@ -12,6 +12,9 @@ export default function AgentRegisterForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [resendMsg, setResendMsg] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -19,6 +22,7 @@ export default function AgentRegisterForm() {
     setLoading(true);
     setError(null);
     setSuccess(null);
+    setResendMsg(null);
     try {
       const formData = new FormData(e.currentTarget);
       const firstName = String(formData.get("firstName") || "").trim();
@@ -37,6 +41,13 @@ export default function AgentRegisterForm() {
         setError(result.error);
         return;
       }
+      if (result?.requiresEmailConfirmation) {
+        setPendingEmail(result.email || String(formData.get("email") || ""));
+        setSuccess(
+          "Your agent application was submitted. Please verify your email address before logging in. After verification, an administrator will still need to approve your agent application."
+        );
+        return;
+      }
       setSuccess(
         "Your application has been submitted. Your agent account is awaiting admin approval. You can browse published subjects and topics while you wait; learning materials require a student subscription."
       );
@@ -52,6 +63,20 @@ export default function AgentRegisterForm() {
     }
   }
 
+  async function handleResend() {
+    if (!pendingEmail) return;
+    setResending(true);
+    setResendMsg(null);
+    setError(null);
+    const fd = new FormData();
+    fd.set("email", pendingEmail);
+    fd.set("accountType", "agent");
+    const res = await resendSignupConfirmation(fd);
+    setResending(false);
+    if (res?.error) { setError(res.error); return; }
+    setResendMsg("If the account needs verification, a confirmation email has been sent.");
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-white via-emerald-50 to-amber-50 p-5 shadow-xl sm:p-7">
       {error && (
@@ -60,35 +85,51 @@ export default function AgentRegisterForm() {
       {success && (
         <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-semibold leading-relaxed text-emerald-900">{success}</div>
       )}
-      <p className="text-xs text-text-secondary">
-        Already have a student account?{" "}
-        <Link href="/login" className="text-primary font-medium">
-          Sign in
-        </Link>
-        , then open{" "}
-        <Link href="/profile/apply-agent" className="text-primary font-medium">
-          Apply as agent
-        </Link>{" "}
-        from your profile.
-      </p>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Input name="firstName" label="First name" placeholder="e.g. Ada" required />
-        <Input name="middleName" label="Middle name" placeholder="e.g. Grace" />
-        <Input name="surname" label="Surname" placeholder="e.g. Okafor" required />
-      </div>
-      <Input name="email" type="email" label="Email" placeholder="e.g. ada@example.com" required />
-      <Input name="phone" type="tel" label="Phone" placeholder="e.g. 08012345678" />
-      <div className="rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 to-amber-50 p-3 text-sm font-medium text-slate-700">You can add your bank account after registration from your agent dashboard. The admin must verify and approve it before payouts can be sent.</div>
-      <PasswordInput name="password" label="Password" required minLength={6} />
-      <PasswordInput
-        name="confirmPassword"
-        label="Confirm password"
-        required
-        minLength={6}
-      />
-      <Button type="submit" fullWidth disabled={loading}>
-        {loading ? "Submitting…" : "Apply as agent"}
-      </Button>
+      {resendMsg && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{resendMsg}</div>
+      )}
+      {pendingEmail ? (
+        <div className="space-y-3">
+          <Button type="button" fullWidth variant="outline" loading={resending} onClick={handleResend}>
+            Resend confirmation email
+          </Button>
+          <p className="text-center text-sm">
+            <Link href="/login" className="text-primary font-semibold hover:underline">Go to login</Link>
+          </p>
+        </div>
+      ) : (
+        <>
+          <p className="text-xs text-text-secondary">
+            Already have a student account?{" "}
+            <Link href="/login" className="text-primary font-medium">
+              Sign in
+            </Link>
+            , then open{" "}
+            <Link href="/profile/apply-agent" className="text-primary font-medium">
+              Apply as agent
+            </Link>{" "}
+            from your profile.
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Input name="firstName" label="First name" placeholder="e.g. Ada" required />
+            <Input name="middleName" label="Middle name" placeholder="e.g. Grace" />
+            <Input name="surname" label="Surname" placeholder="e.g. Okafor" required />
+          </div>
+          <Input name="email" type="email" label="Email" placeholder="e.g. ada@example.com" required />
+          <Input name="phone" type="tel" label="Phone" placeholder="e.g. 08012345678" />
+          <div className="rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 to-amber-50 p-3 text-sm font-medium text-slate-700">You can add your bank account after registration from your agent dashboard. The admin must verify and approve it before payouts can be sent.</div>
+          <PasswordInput name="password" label="Password" required minLength={6} />
+          <PasswordInput
+            name="confirmPassword"
+            label="Confirm password"
+            required
+            minLength={6}
+          />
+          <Button type="submit" fullWidth disabled={loading}>
+            {loading ? "Submitting…" : "Apply as agent"}
+          </Button>
+        </>
+      )}
     </form>
   );
 }

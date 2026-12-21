@@ -75,8 +75,15 @@ function ResetPasswordForm() {
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
           {error && (
-            <div className="p-3 rounded-xl bg-red-50 text-error text-sm">
-              {error}
+            <div className="p-3 rounded-xl bg-red-50 text-error text-sm space-y-2">
+              <p>{error}</p>
+              {error.toLowerCase().includes("expired") && (
+                <p>
+                  <Link href="/forgot-password" className="font-semibold text-primary underline">
+                    Request a new reset link
+                  </Link>
+                </p>
+              )}
             </div>
           )}
           <PasswordInput

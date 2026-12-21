@@ -67,10 +67,25 @@ export async function updateSession(request: NextRequest) {
   const isAdminRoute = path.startsWith("/admin");
   const isAdminLogin = path === "/admin/login";
   const visited = request.cookies.get("eb_visited")?.value === "1";
+  const emailConfirmed = Boolean(user?.email_confirmed_at);
 
   // --- Admin routes ---
   if (isAdminLogin) {
     if (user) {
+      if (!emailConfirmed) {
+        // Unverified authenticated admin must remain on /admin/login and see
+        // a verification-required message. No redirect at all (no loop).
+        // Set a readable hint cookie so the login page can show the message
+        // even when the URL has no ?verify=required param.
+        supabaseResponse.cookies.set("eb_admin_verify", "1", {
+          path: "/",
+          sameSite: "lax",
+          httpOnly: false,
+          secure: process.env.NODE_ENV === "production",
+          maxAge: 300,
+        });
+        return supabaseResponse;
+      }
       const { data: profile } = await supabase
         .from("profiles")
         .select("role")
@@ -81,7 +96,10 @@ export async function updateSession(request: NextRequest) {
         u.pathname = "/admin/dashboard";
         return NextResponse.redirect(u);
       }
+      // Authenticated, verified, but not an admin: keep them on login page
+      // (sign-in action also enforces this). No privilege escalation.
     }
+    // Not authenticated: allow admin login page to render.
     return supabaseResponse;
   }
 
@@ -89,6 +107,12 @@ export async function updateSession(request: NextRequest) {
     if (!user) {
       const u = request.nextUrl.clone();
       u.pathname = "/admin/login";
+      return NextResponse.redirect(u);
+    }
+    if (!emailConfirmed) {
+      const u = request.nextUrl.clone();
+      u.pathname = "/admin/login";
+      u.searchParams.set("verify", "required");
       return NextResponse.redirect(u);
     }
     const { data: profile } = await supabase
@@ -109,6 +133,13 @@ export async function updateSession(request: NextRequest) {
     if (!user) {
       const u = request.nextUrl.clone();
       u.pathname = "/login";
+      return NextResponse.redirect(u);
+    }
+    if (!emailConfirmed) {
+      const u = request.nextUrl.clone();
+      u.pathname = "/login";
+      u.searchParams.set("verify", "required");
+      u.searchParams.set("next", path);
       return NextResponse.redirect(u);
     }
     const { data: profile } = await supabase
@@ -159,15 +190,42 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(u);
   }
 
-  // Auth callback (password recovery / OAuth code exchange) — always public
+  // Auth callback (password recovery / email confirmation code exchange) — always public
   if (path.startsWith("/auth/")) {
     return supabaseResponse;
   }
 
-  // Logged-in users away from login/register/landing — BUT keep /reset-password
+  // A logged-in but unverified user must verify email before protected access.
+  // Keep callback/reset-password/public pages reachable so recovery and
+  // confirmation can complete without redirect loops.
+  if (user && !emailConfirmed) {
+    const verifyPublic =
+      path === "/" ||
+      path === "/login" ||
+      path === "/register" ||
+      path === "/forgot-password" ||
+      path === "/reset-password" ||
+      path === "/subscribe" ||
+      path === "/subscribe/pending" ||
+      path === "/subscribe/success" ||
+      path.startsWith("/subscribe") ||
+      path.startsWith("/forgot-password") ||
+      path.startsWith("/reset-password") ||
+      path.startsWith("/auth/");
+    if (!verifyPublic) {
+      const u = request.nextUrl.clone();
+      u.pathname = "/login";
+      u.searchParams.set("verify", "required");
+      u.searchParams.set("next", path);
+      return NextResponse.redirect(u);
+    }
+  }
+
+  // Logged-in verified users away from login/register/landing — BUT keep /reset-password
   // so recovery sessions can set a new password without being bounced to dashboard
   if (
     user &&
+    emailConfirmed &&
     (path === "/login" || path === "/register" || path === "/")
   ) {
     const { data: profile } = await supabase

@@ -43,8 +43,18 @@ export default function ForgotPasswordPage() {
           <div className="space-y-4">
             <p className="text-sm text-text-secondary text-center p-3 rounded-xl bg-primary-light border border-border-green">
               If an account exists with that email, a reset link has been sent.
-              Check your inbox.
+              Check your inbox and spam/junk folder.
             </p>
+            <p className="text-xs text-text-muted text-center">
+              Didn&apos;t receive it? Wait a few minutes before requesting another link.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSent(false)}
+              className="block w-full text-center text-sm font-semibold text-primary hover:underline"
+            >
+              Try a different email
+            </button>
             <Link
               href="/login"
               className="block text-center text-sm font-semibold text-primary hover:underline"

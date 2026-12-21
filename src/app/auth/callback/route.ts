@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import type { EmailOtpType } from "@supabase/supabase-js";
 
 type CookieToSet = {
   name: string;
@@ -8,25 +9,29 @@ type CookieToSet = {
 };
 
 /**
- * Handles Supabase Auth email links (password recovery, magic link, confirm).
- * Email redirectTo should be:
+ * Handles Supabase Auth email links (password recovery, signup confirmation,
+ * magic link). Email redirectTo should point here, e.g.:
  *   https://YOUR_DOMAIN/auth/callback?next=/reset-password
+ *   https://YOUR_DOMAIN/auth/callback?next=/dashboard
  */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
-  const nextRaw = searchParams.get("next") || "/reset-password";
+  const tokenHash = searchParams.get("token_hash");
+  const type = searchParams.get("type") as EmailOtpType | null;
+  const nextRaw = searchParams.get("next") || "/dashboard";
   // Only allow relative paths (open-redirect protection)
   const next =
-    nextRaw.startsWith("/") && !nextRaw.startsWith("//")
-      ? nextRaw
-      : "/reset-password";
+    nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/dashboard";
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  if (code && url && key) {
+  if ((code || (tokenHash && type)) && url && key) {
     const redirectUrl = new URL(next, origin);
+    if (type === "signup" || type === "email_change") {
+      redirectUrl.searchParams.set("verified", "1");
+    }
     const response = NextResponse.redirect(redirectUrl);
 
     const supabase = createServerClient(url, key, {
@@ -42,14 +47,31 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      return response;
+    if (code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (!error) {
+        return response;
+      }
+    } else if (tokenHash && type) {
+      const { error } = await supabase.auth.verifyOtp({
+        type,
+        token_hash: tokenHash,
+      });
+      if (!error) {
+        return response;
+      }
     }
   }
 
-  // Fallback: go to reset page or login with error hint
-  const fail = new URL("/reset-password", origin);
-  fail.searchParams.set("error", "link_expired");
+  // Fallback: send user to the most relevant page with a clear error.
+  const fallbackPath =
+    next === "/reset-password" || type === "recovery"
+      ? "/reset-password"
+      : "/login";
+  const fail = new URL(fallbackPath, origin);
+  fail.searchParams.set(
+    "error",
+    fallbackPath === "/reset-password" ? "link_expired" : "verification_link_invalid"
+  );
   return NextResponse.redirect(fail);
 }

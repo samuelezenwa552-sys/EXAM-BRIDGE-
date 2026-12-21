@@ -12,9 +12,48 @@ import { getReferralSettings } from "@/lib/data/referral/settings";
 import { attachSubjectsForUser } from "@/lib/data/student/mySubjects";
 import { notifyAdmins } from "@/lib/notifications/admin";
 
-export type AuthResult = { error?: string; success?: boolean };
+export type AuthResult = {
+  error?: string;
+  success?: boolean;
+  requiresEmailConfirmation?: boolean;
+  email?: string;
+};
 
 const GENERIC_AUTH_ERROR = "Invalid email or password.";
+const EMAIL_NOT_CONFIRMED_ERROR =
+  "Your email address has not been verified yet. Please check your inbox for the confirmation link, then log in.";
+
+function getSiteBase(): string | undefined {
+  const origin =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.NEXT_PUBLIC_VERCEL_URL
+      ? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`
+      : "") ||
+    "";
+  const base = origin
+    ? origin.startsWith("http")
+      ? origin
+      : `https://${origin}`
+    : "";
+  return base ? base.replace(/\/$/, "") : undefined;
+}
+
+function authCallbackUrl(next: string): string | undefined {
+  const base = getSiteBase();
+  if (!base) return undefined;
+  const safeNext =
+    next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+  return `${base}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+}
+
+function isEmailNotConfirmedError(message?: string): boolean {
+  const m = (message || "").toLowerCase();
+  return (
+    m.includes("email not confirmed") ||
+    m.includes("email_not_confirmed") ||
+    m.includes("not confirmed")
+  );
+}
 
 export async function signUpStudent(formData: FormData): Promise<AuthResult> {
   const email = String(formData.get("email") || "").trim();
@@ -33,8 +72,13 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
     return { error: "Password must be at least 6 characters." };
   }
 
-  const referralCode = String(formData.get("ref") || formData.get("referralCode") || "").trim();
-  const subjectIds = formData.getAll("subjectIds").map((value) => String(value)).filter(Boolean);
+  const referralCode = String(
+    formData.get("ref") || formData.get("referralCode") || ""
+  ).trim();
+  const subjectIds = formData
+    .getAll("subjectIds")
+    .map((value) => String(value))
+    .filter(Boolean);
   if (!subjectIds.length) return { error: "Please select at least one subject." };
 
   const supabase = await createClient();
@@ -42,6 +86,7 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
     email,
     password,
     options: {
+      emailRedirectTo: authCallbackUrl("/dashboard"),
       data: {
         full_name: fullName,
         phone,
@@ -55,7 +100,12 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
 
   const userId = signData.user?.id;
   if (userId) {
-    await notifyAdmins({ title: "New student registration", body: `${fullName} registered for an ExamBridge student account.`, actionUrl: "/admin/users", eventKey: "student_registered" });
+    await notifyAdmins({
+      title: "New student registration",
+      body: `${fullName} registered for an ExamBridge student account.`,
+      actionUrl: "/admin/users",
+      eventKey: "student_registered",
+    });
     try {
       await attributeReferralOnSignup(userId, referralCode || null);
       await ensureStudentReferralProfile(userId);
@@ -63,8 +113,19 @@ export async function signUpStudent(formData: FormData): Promise<AuthResult> {
       console.error("post-signup referral", e);
     }
     const subjectResult = await attachSubjectsForUser(userId, subjectIds);
-    if (subjectResult.error) console.error("post-signup subject selection", subjectResult.error);
+    if (subjectResult.error)
+      console.error("post-signup subject selection", subjectResult.error);
   }
+
+  // When Supabase "Confirm email" is enabled, sign-up does not create an
+  // authenticated session until the email link is opened. Do not redirect
+  // unverified users into protected areas.
+  const hasSession = Boolean(signData.session);
+  const isConfirmed = Boolean(signData.user?.email_confirmed_at);
+  if (!hasSession && !isConfirmed) {
+    return { success: true, requiresEmailConfirmation: true, email };
+  }
+
   redirect("/dashboard");
 }
 
@@ -91,6 +152,7 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
     email,
     password,
     options: {
+      emailRedirectTo: authCallbackUrl("/agent/dashboard"),
       data: {
         full_name: fullName,
         phone,
@@ -113,6 +175,8 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
     return {
       error:
         "Agent account created. Confirm your email if required, then sign in to continue.",
+      requiresEmailConfirmation: true,
+      email,
     };
   }
 
@@ -150,21 +214,21 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
 
   if (existingApp) {
     if (existingApp.status === "pending") {
-      return { success: true, error: undefined };
-    }
-    if (existingApp.status === "active" && existingApp.account_type === "agent") {
+      // continue to confirmation-aware return below
+    } else if (existingApp.status === "active" && existingApp.account_type === "agent") {
       return { error: "You already have an active agent profile. Sign in to continue." };
+    } else {
+      // Upgrade existing student referral row to agent application
+      const { error: upErr } = await admin
+        .from("referral_profiles")
+        .update({
+          account_type: "agent",
+          status: "pending",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("user_id", userId);
+      if (upErr) return { error: upErr.message };
     }
-    // Upgrade existing student referral row to agent application
-    const { error: upErr } = await admin
-      .from("referral_profiles")
-      .update({
-        account_type: "agent",
-        status: "pending",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("user_id", userId);
-    if (upErr) return { error: upErr.message };
   } else {
     let code = generateReferralCode(userId);
     let lastErr = "";
@@ -186,7 +250,18 @@ export async function signUpAgent(formData: FormData): Promise<AuthResult> {
   }
 
   // Client navigates; avoid relying only on redirect throw from server actions
-  await notifyAdmins({ title: "New agent application", body: `${fullName} applied to join the ExamBridge Partner Programme.`, actionUrl: "/admin/referrals", eventKey: "agent_application_submitted" });
+  await notifyAdmins({
+    title: "New agent application",
+    body: `${fullName} applied to join the ExamBridge Partner Programme.`,
+    actionUrl: "/admin/referrals",
+    eventKey: "agent_application_submitted",
+  });
+
+  const hasSession = Boolean(signData.session);
+  const isConfirmed = Boolean(signData.user?.email_confirmed_at);
+  if (!hasSession && !isConfirmed) {
+    return { success: true, requiresEmailConfirmation: true, email };
+  }
   return { success: true };
 }
 
@@ -285,13 +360,33 @@ export async function signInStudent(formData: FormData): Promise<AuthResult> {
     email,
     password,
   });
-  if (error) return { error: GENERIC_AUTH_ERROR };
+  if (error) {
+    if (isEmailNotConfirmedError(error.message)) {
+      return {
+        error: EMAIL_NOT_CONFIRMED_ERROR,
+        requiresEmailConfirmation: true,
+        email,
+      };
+    }
+    return { error: GENERIC_AUTH_ERROR };
+  }
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("role, status, subscription_expires_at")
     .eq("id", data.user.id)
     .single();
+
+  // Defensive server-side check: never allow an unverified account into
+  // protected student areas even if a session exists.
+  if (!data.user.email_confirmed_at) {
+    await supabase.auth.signOut();
+    return {
+      error: EMAIL_NOT_CONFIRMED_ERROR,
+      requiresEmailConfirmation: true,
+      email,
+    };
+  }
 
   if (profile?.role === "admin") {
     await supabase.auth.signOut();
@@ -325,13 +420,31 @@ export async function signInAdmin(formData: FormData): Promise<AuthResult> {
     email,
     password,
   });
-  if (error) return { error: GENERIC_AUTH_ERROR };
+  if (error) {
+    if (isEmailNotConfirmedError(error.message)) {
+      return {
+        error: EMAIL_NOT_CONFIRMED_ERROR,
+        requiresEmailConfirmation: true,
+        email,
+      };
+    }
+    return { error: GENERIC_AUTH_ERROR };
+  }
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", data.user.id)
     .single();
+
+  if (!data.user.email_confirmed_at) {
+    await supabase.auth.signOut();
+    return {
+      error: EMAIL_NOT_CONFIRMED_ERROR,
+      requiresEmailConfirmation: true,
+      email,
+    };
+  }
 
   if (profile?.role !== "admin") {
     await supabase.auth.signOut();
@@ -350,25 +463,90 @@ export async function requestPasswordReset(
   }
 
   const supabase = await createClient();
-  const origin =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.NEXT_PUBLIC_VERCEL_URL ||
-    "";
-  const base = origin
-    ? origin.startsWith("http")
-      ? origin
-      : `https://${origin}`
-    : undefined;
+  const redirectTo = authCallbackUrl("/reset-password");
 
   // Always succeed-looking for privacy (Supabase still rate-limits)
   // Must go through /auth/callback so the recovery code becomes a session
-  await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: base
-      ? `${base}/auth/callback?next=/reset-password`
-      : undefined,
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo,
   });
+  if (error) {
+    // Do not reveal account existence. Surface only obvious rate-limit issues.
+    const msg = (error.message || "").toLowerCase();
+    if (msg.includes("rate") || msg.includes("limit") || msg.includes("too many")) {
+      return {
+        error:
+          "Too many reset requests. Please wait a little while before trying again.",
+      };
+    }
+  }
 
   return { success: true };
+}
+
+export async function resendSignupConfirmation(
+  formData: FormData
+): Promise<AuthResult> {
+  const email = String(formData.get("email") || "").trim();
+  // Explicit account type hint from trusted UI callers (validated allowlist).
+  // Do NOT trust arbitrary destinations from user input.
+  const accountTypeRaw = String(formData.get("accountType") || "").trim().toLowerCase();
+  const allowedAccountTypes = new Set(["student", "agent", "admin"]);
+  const accountType = allowedAccountTypes.has(accountTypeRaw) ? accountTypeRaw : "";
+
+  if (!email) {
+    return { error: "Enter your email address first." };
+  }
+
+  // Determine safe destination. Prefer explicit validated account type.
+  // If not provided, resolve server-side from profile role (no untrusted destination).
+  let next = "/dashboard";
+  if (accountType === "agent") {
+    next = "/agent/dashboard";
+  } else if (accountType === "admin") {
+    next = "/admin/dashboard";
+  } else if (accountType === "student") {
+    next = "/dashboard";
+  } else {
+    try {
+      const admin = createAdminClient();
+      const { data: profile } = await admin
+        .from("profiles")
+        .select("role")
+        .eq("email", email)
+        .maybeSingle();
+      if (profile?.role === "agent") next = "/agent/dashboard";
+      else if (profile?.role === "admin") next = "/admin/dashboard";
+      else next = "/dashboard";
+    } catch {
+      next = "/dashboard";
+    }
+  }
+
+  const supabase = await createClient();
+  const emailRedirectTo = authCallbackUrl(next);
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email,
+    options: { emailRedirectTo },
+  });
+
+  if (error) {
+    const msg = (error.message || "").toLowerCase();
+    if (msg.includes("rate") || msg.includes("limit") || msg.includes("too many")) {
+      return {
+        error:
+          "Too many confirmation requests. Please wait a few minutes before trying again.",
+      };
+    }
+    // Keep response generic to avoid account enumeration.
+    return {
+      success: true,
+      email,
+    };
+  }
+
+  return { success: true, email };
 }
 
 export async function updatePassword(

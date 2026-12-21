@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Input from "@/components/ui/Input";
 import PasswordInput from "@/components/ui/PasswordInput";
 import Button from "@/components/ui/Button";
-import { signUpStudent } from "@/app/actions/auth";
+import { resendSignupConfirmation, signUpStudent } from "@/app/actions/auth";
 import { NIGERIA_STATES } from "@/lib/constants/nigeria-states";
 
 type SubjectOption = { id: string; name: string; letter: string; slug: string };
@@ -20,6 +20,9 @@ export default function RegisterForm({ subjects = [] }: { subjects: SubjectOptio
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [resendMsg, setResendMsg] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
 
   function continueToSubjects(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -48,13 +51,63 @@ export default function RegisterForm({ subjects = [] }: { subjects: SubjectOptio
     selected.forEach((id) => formData.append("subjectIds", id));
     try {
       const result = await signUpStudent(formData);
-      if (result?.error) setError(result.error);
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      if (result?.requiresEmailConfirmation) {
+        setPendingEmail(result.email || details.email || null);
+        return;
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Registration failed.";
       if (!message.includes("NEXT_REDIRECT")) setError(message);
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleResend() {
+    if (!pendingEmail) return;
+    setResending(true);
+    setResendMsg(null);
+    setError(null);
+    const fd = new FormData();
+    fd.set("email", pendingEmail);
+    fd.set("accountType", "student");
+    const res = await resendSignupConfirmation(fd);
+    setResending(false);
+    if (res?.error) {
+      setError(res.error);
+      return;
+    }
+    setResendMsg("If the account needs verification, a new confirmation email has been sent.");
+  }
+
+  if (pendingEmail) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-xl text-emerald-700">✉️</div>
+          <h2 className="font-heading text-lg font-bold text-emerald-950">Verify your email</h2>
+          <p className="mt-2 text-sm leading-relaxed text-emerald-900">
+            We sent a confirmation link to <span className="font-semibold">{pendingEmail}</span>.
+            Please verify your email before logging in. Your ExamBridge account will only be accessible after email verification.
+          </p>
+        </div>
+        {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+        {resendMsg && <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">{resendMsg}</div>}
+        <Button type="button" fullWidth variant="outline" loading={resending} onClick={handleResend}>
+          Resend confirmation email
+        </Button>
+        <p className="text-center text-xs text-text-muted">
+          Didn&apos;t get it? Check spam/junk, then wait a few minutes before resending.
+        </p>
+        <p className="text-center text-sm">
+          <a href="/login" className="font-semibold text-primary hover:underline">Go to login</a>
+        </p>
+      </div>
+    );
   }
 
   return (
